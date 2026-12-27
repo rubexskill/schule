@@ -5,10 +5,10 @@
 // Normale Anfragen: jede abgeschickte, pro Modell. Nur wenn Google sie abweist (Limit, Schlüssel), geht sie wieder herunter.
 // Die Limits gelten für alle Geräte zusammen, deshalb liegt der Stand jedes Geräts in schule-daten/einstellungen.json.
 import { geraet, hole, speichere, ANSICHT } from './speicher.js';
-import { gesperrtBis, tagesende, LIVE } from './gemini.js';
+import { gesperrtBis, tagesende, liveModelle } from './gemini.js';
 import { neueId } from './hilfe.js';
 
-export const GRENZE = 20;                     // Live, kostenlose Stufe, laut Google. Stand 27.12.2026
+export const GRENZE = 20;                     // Live, kostenlose Stufe, laut Google für gemini-live-1 (27.12.2026). Für gemini-3.8-live nennt Google keine Zahl, die App rechnet vorsichtig mit derselben.
 /** Google nennt die Tageslimits der anderen Modelle nur in AI Studio. Diese Werte berichten mehrere Seiten übereinstimmend (Okt/Nov 2026). */
 export const grenzeVon = modell => (/flash-lite/.test(modell) ? 500 : 20);
 const FELD = 'liveZaehler';
@@ -20,10 +20,10 @@ const meiner = () => {
   const z = geraet.hole('liveZaehler'), tag = googleTag();
   return z?.tag === tag ? z : { id: z?.id ?? 'geraet-' + neueId(), tag, verbindungen: 0, antworten: 0 };
 };
-/** was: 'verbindungen' | 'antworten' */
-export function zaehle(was) {
+/** was: 'verbindungen' | 'antworten'. Verbindungen zählen auch pro Modell, weil Google die Limits pro Modell führt. */
+export function zaehle(was, modell) {
   const z = meiner();
-  geraet.setze('liveZaehler', { ...z, [was]: z[was] + 1 });
+  geraet.setze('liveZaehler', { ...z, [was]: z[was] + 1, ...(modell && { live: { ...z.live, [modell]: (z.live?.[modell] ?? 0) + 1 } }) });
   if (was === 'verbindungen') teileMit();
 }
 let uhr = 0;
@@ -33,7 +33,7 @@ export function zaehleAnfrage(modell, n = 1) {
   geraet.setze('liveZaehler', { ...z, anfragen: a });
   uhr ||= setTimeout(() => { uhr = 0; teileMit(); }, 20e3);
 }
-const wie = z => JSON.stringify([z?.tag, z?.verbindungen, z?.antworten, Object.entries(z?.anfragen ?? {}).sort()]);
+const wie = z => JSON.stringify([z?.tag, z?.verbindungen, z?.antworten, Object.entries(z?.live ?? {}).sort(), Object.entries(z?.anfragen ?? {}).sort()]);
 /** Für die anderen Geräte. Nicht nach jeder Antwort, sonst gäbe es dauernd einen Abgleich. */
 export function teileMit() {
   const z = geraet.hole('liveZaehler'), alt = z && hole(ANSICHT)[FELD]?.find(e => e.id === z.id);
@@ -44,9 +44,11 @@ const summe = (l, f) => l.reduce((n, e) => n + (Number(f(e)) || 0), 0);
 // Sagt Google selbst „Tageslimit erreicht“, gilt das. Die kurze Sperre fürs Minutenlimit zählt nicht.
 const zu = modell => gesperrtBis(modell) - Date.now() > 2 * 60e3;
 
+/** rest = wie viele Verbindungen mit dem Modell, das als Nächstes drankommt, noch gehen sollten */
 export function liveHeute() {
-  const l = alle(), verbindungen = summe(l, e => e.verbindungen);
-  return { rest: zu(LIVE[0]) ? 0 : Math.max(0, GRENZE - verbindungen), von: GRENZE, verbindungen, antworten: summe(l, e => e.antworten), neuAb: tagesende() };
+  const l = alle(), jeModell = m => summe(l, e => e.live?.[m] ?? (m === 'gemini-live-1' && !e.live ? e.verbindungen : 0));
+  const modell = liveModelle().find(m => !zu(m)) ?? null;
+  return { modell, rest: modell ? Math.max(0, GRENZE - jeModell(modell)) : 0, von: GRENZE, verbindungen: summe(l, e => e.verbindungen), antworten: summe(l, e => e.antworten), neuAb: tagesende() };
 }
 const NAMEN = { 'gemini-3.5-flash-lite': 'Flash-Lite 3.5', 'gemini-3.1-flash-lite': 'Flash-Lite 3.1', 'gemini-3.8-flash': 'Flash 3.8', 'gemini-helium': 'Helium', 'gemini-4-hydrogen': 'Hydrogen' };
 /** Normale Anfragen heute: { summe, modelle: [{ name, n, rest, von }] } */

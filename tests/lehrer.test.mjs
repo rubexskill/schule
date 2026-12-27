@@ -19,6 +19,9 @@ async function auf(mehr = {}, live) {
   return [s, k];
 }
 
+/** Der Taktgeber schweigt: für Tests, die nur Werkzeuge und Bilder prüfen */
+const ohneTakt = s => s.evaluate(() => import('./js/tafel.js').then(({ T }) => { T.stunde.fuehre = () => {}; }));
+
 test('Live-Stunde: sieht, hört, schreibt an; danach Lernstand und Lern-Pool; nichts Privates geht raus', async () => {
   const g = new FalschesGitHub(alsDateien(dokumente())), live = new FalschesLive((L, m) => { if (typeof m === 'string' && /beginnt/.test(m)) L.sprich('Hallo, los geht es.'); });
   const [s, k] = await auf({ github: g, token: 'github_pat_test', dokumente: {}, antwort: () => ({ kurz: 'Kraft sitzt, Energie noch nicht.', themen: [{ titel: 'beispielthema a', stand: 80 }], aufgaben: [{ titel: 'Zwei Aufgaben rechnen', minuten: 20, thema: 'A' }, { titel: 'Nicht gewollt', minuten: 15, thema: 'A' }] }) }, live);
@@ -27,7 +30,7 @@ test('Live-Stunde: sieht, hört, schreibt an; danach Lernstand und Lern-Pool; ni
   await s.click('.lehrerknopf');
   await bis(() => live.bilder.length && live.ton > 5, 'Bild und Ton');
   const a = live.aufbau[0];
-  assert.equal(a.model, 'models/gemini-live-1');
+  assert.equal(a.model, 'models/gemini-3.8-live');
   assert.ok(a.contextWindowCompression.slidingWindow && a.sessionResumption);
   const text = a.systemInstruction.parts[0].text;
   assert.match(text, /Beispielthema A; Beispielthema B/);
@@ -86,23 +89,24 @@ test('Verbindung reißt ab: gleicher Faden, keine neue Begrüßung', async () =>
   await s.waitForTimeout(300);
   assert.equal(live.texte.length, 1);
   await s.waitForSelector('[data-z=hoert]');
+  await ohneTakt(s);
   // Zähler: jede Verbindung zählt, Antworten laufen nur mit
   live.sprich('Eins.'); live.sprich('Zwei.');
   const zaehler = () => s.evaluate(() => import('./js/zaehler.js').then(m => m.liveHeute()));
-  await bis(async () => (await zaehler()).antworten === 2, 'Antworten gezählt');
+  await bis(async () => (await zaehler()).antworten === 3, 'Antworten gezählt');
   assert.deepEqual((({ rest, von, verbindungen }) => ({ rest, von, verbindungen }))(await zaehler()), { rest: 17, von: 20, verbindungen: 3 });
   await s.click('[data-l=ende]');
   await s.waitForSelector('.lehrerknopf >> text=noch 17 live');
   // Ein anderes Gerät hat heute auch 14 gebraucht, der Eintrag von gestern zählt nicht
   await s.evaluate(async () => {
     const [S, Z] = await Promise.all([import('./js/speicher.js'), import('./js/zaehler.js')]);
-    S.speichereAlle(S.ANSICHT, 'liveZaehler', [{ id: 'iphone', tag: Z.googleTag(), verbindungen: 14, antworten: 5 }, { id: 'alt', tag: Z.googleTag(Date.now() - 864e5), verbindungen: 9, antworten: 9 }]);
+    S.speichereAlle(S.ANSICHT, 'liveZaehler', [{ id: 'iphone', tag: Z.googleTag(), verbindungen: 14, antworten: 5, live: { 'gemini-3.8-live': 14 } }, { id: 'alt', tag: Z.googleTag(Date.now() - 864e5), verbindungen: 9, antworten: 9 }]);
   });
   await s.waitForSelector('.lehrerknopf >> text=noch 3 live');
-  assert.deepEqual(await s.evaluate(() => import('./js/speicher.js').then(S => { const l = S.hole(S.ANSICHT).liveZaehler, m = l.find(e => /^geraet-/.test(e.id)); return [l.length, m.verbindungen, m.antworten]; })), [3, 3, 2]);
+  assert.deepEqual(await s.evaluate(() => import('./js/speicher.js').then(S => { const l = S.hole(S.ANSICHT).liveZaehler, m = l.find(e => /^geraet-/.test(e.id)); return [l.length, m.verbindungen, m.antworten]; })), [3, 3, 3]);
   await s.click('.lehrerknopf');
   await bis(() => live.aufbau.length === 4, 'neue Stunde');
-  await s.waitForSelector('[data-z=hoert]');
+  await bis(async () => (await zaehler()).antworten === 9, 'Begrüßung'); await ohneTakt(s);
   // Zumachen beendet alles
   await s.evaluate(() => { location.hash = '#fach=physik'; });
   await s.waitForSelector('.lehrerknopf', { state: 'detached' });
@@ -111,7 +115,7 @@ test('Verbindung reißt ab: gleicher Faden, keine neue Begrüßung', async () =>
   // In den Einstellungen steht dasselbe, beide Geräte zusammen
   await s.evaluate(() => { location.hash = ''; });
   await s.click('[data-akt=einstellungen]');
-  assert.match(await s.locator('[data-live]').innerText(), /18 Verbindungen, 7 Antworten · neu ab \d+:00\s+noch 2 von 20/);
+  assert.match(await s.locator('[data-live]').innerText(), /18 Verbindungen, 9 Antworten · neu ab \d+:00\s+noch 2 von 20/);
   await fertig(s);
 });
 
@@ -140,7 +144,7 @@ test('Live-Limit: geht ohne Live weiter, ist auch das voll, kommt eine klare Mel
   await s.evaluate(() => import('./js/tafel.js').then(m => { const t = m.T.stunde; if (!t.laeuft) t.frageErsatz(null, 'x'); }));
   await s.waitForSelector('.lehrerknopf');
   await s.waitForSelector('text=/später einmal nachgeholt|geht es weiter/');
-  await s.evaluate(() => Promise.all([import('./js/gemini.js')]).then(([g]) => g.sperre('gemini-live-1', g.tagesende())));
+  await s.evaluate(() => import('./js/gemini.js').then(g => g.liveModelle().forEach(m => g.sperre(m, g.tagesende()))));
   assert.equal(await rest(), 0);
   // Gesichert für später, und beim nächsten Öffnen nachgeholt
   assert.equal(await s.evaluate(() => import('./js/speicher.js').then(m => m.lager('sitzungen').namen()).then(n => n.length)), 1);
@@ -203,7 +207,7 @@ test('Lehrer zeigt die Quelle neben dem Whiteboard, markiert die Stelle und sagt
 test('Handschrift: Bild zeigt groß, was gerade geschrieben wurde, ohne Karo; Markierungen treffen; unsichere Stellen werden nachgefragt', async () => {
   const live = new FalschesLive(), [s, k] = await auf({ antwort: () => ({ zeilen: [{ text: '4x' }], unsicher: [{ moeglich: ['4x', '4²'], frage: 'Steht da 4x oder 4 hoch 2?' }], skizze: '' }) }, live), z = await zeiger(s);
   await z.stift([[200, 200], [240, 230]]);
-  await s.click('.lehrerknopf'); await s.waitForSelector('[data-z=hoert]');
+  await s.click('.lehrerknopf'); await s.waitForSelector('[data-z=hoert]'); await ohneTakt(s);
   await s.evaluate(() => import('./js/tafel.js').then(({ T }) => { const t = T.stunde, alt = t.macheBild.bind(t); window.arten = []; t.macheBild = async (...a) => { const r = await alt(...a); window.arten.push([a[0] ?? 'ueberblick', !!r]); return r; }; }));
   await z.stift([[800, 500], [820, 540], [840, 500]]); await z.stift([[860, 500], [900, 540]]);
   await bis(() => s.evaluate(() => window.arten.some(a => a[0] === 'schrift' && a[1])), 'Bild von der neuen Schrift', 9000);
@@ -241,7 +245,7 @@ const ZAHLEN = [
 test('Zahlen: 11, 17, 71, 1/7, 1,7 und 2³ sind ganz im Bild; passt es zur Aufgabe, gibt es keine Rückfrage', async () => {
   let antwort = null;
   const live = new FalschesLive(), [s, k] = await auf({ antwort: () => antwort }, live), z = await zeiger(s);
-  await s.click('.lehrerknopf'); await s.waitForSelector('[data-z=hoert]');
+  await s.click('.lehrerknopf'); await s.waitForSelector('[data-z=hoert]'); await ohneTakt(s);
   const ruf = async (name, args) => { const n = live.antworten.length; live.werkzeug(name, args); await bis(() => live.antworten.length > n, 'Antwort auf ' + name); return live.antworten.at(-1).response; };
   const box = [0, 0, 1000, 1000], zeile = t => ({ zeilen: [{ text: t, box_2d: box }], skizze: '', unsicher: [] });
   for (const [n, [loesung, striche, lesarten]] of ZAHLEN.entries()) {
@@ -278,12 +282,101 @@ test('Zahlen: 11, 17, 71, 1/7, 1,7 und 2³ sind ganz im Bild; passt es zur Aufga
 
 test('Zweifel, ob 11 eine Zahl ist: eng geschrieben keine Frage, weit auseinander schon', async () => {
   const live = new FalschesLive(), frage = 'Meinst du 11 oder 1 und 1?', [s] = await auf({ antwort: () => ({ zeilen: [{ text: '11' }], unsicher: [{ box_2d: [0, 0, 1000, 1000], moeglich: ['11', '1 1'], frage }], skizze: '' }) }, live), z = await zeiger(s);
-  await s.click('.lehrerknopf'); await s.waitForSelector('[data-z=hoert]');
+  await s.click('.lehrerknopf'); await s.waitForSelector('[data-z=hoert]'); await ohneTakt(s);
   const ruf = async () => { const n = live.antworten.length; live.werkzeug('lies_handschrift', {}); await bis(() => live.antworten.length > n, 'gelesen'); return live.antworten.at(-1).response; };
   for (const x of [500, 522]) await z.stift(EINS(x).map(([a, b]) => [a, b + 300, .5]));
   const eng = await ruf(); assert.ok(!eng.unsicher, JSON.stringify(eng)); assert.match(eng.hinweis, /nicht nachfragen/);
   await z.stift(EINS(620).map(([a, b]) => [a, b + 300, .5]));
   assert.equal((await ruf()).unsicher?.[0], frage);
+  await fertig(s);
+});
+
+test('Führen: Er schreibt nur und sagt nichts, der Lehrer bekommt von selbst einen Wink mit dem Gelesenen', async () => {
+  const live = new FalschesLive(), [s, k] = await auf({ antwort: () => ({ zeilen: [{ text: 'x = 4', box_2d: [0, 0, 1000, 1000] }], unsicher: [], skizze: '', fertig: true }) }, live), z = await zeiger(s);
+  await s.click('.lehrerknopf'); await bis(() => live.texte.length === 1, 'Begrüßung');
+  live.werkzeug('zeige_aufgabe', { text: 'Löse $x + 3 = 7$.', loesung: '4' }); await s.waitForSelector('.lplatz');
+  const p = await s.locator('.lplatz').boundingBox(), n = live.texte.length;
+  await z.stift([[p.x + 40, p.y + 40], [p.x + 80, p.y + 80]]); await z.stift([[p.x + 80, p.y + 40], [p.x + 40, p.y + 80]]);
+  await bis(() => live.texte.slice(n).some(t => /^\[App\] Er hat geschrieben: „x = 4“\. Das passt zur Lösung 4/.test(t)), 'Wink nach dem Schreiben', 9000);
+  assert.equal(k.anfragen.length, 1);                 // genau eine kleine Lese-Anfrage
+  // Hört er danach nichts mehr, macht der Lehrer von sich aus weiter
+  const m = live.texte.length;
+  await bis(() => live.texte.length > m && /Mach von dir aus weiter/.test(live.texte.at(-1)), 'nächster Schritt', 9000);
+  await fertig(s);
+});
+
+test('Stimme: Geräusche statt Sprache werden erkannt, Antippen beendet den Satz ganz, Verbindungswechsel wartet auf das Satzende', async () => {
+  const live = new FalschesLive(), [s] = await auf({}, live), protokoll = () => s.evaluate(() => import('./js/protokoll.js').then(m => m.protokoll()));
+  await s.click('.lehrerknopf'); await bis(() => live.texte.length === 1, 'Begrüßung'); await s.waitForTimeout(400); await ohneTakt(s);
+  // Antippen mitten im Satz: Was noch nachkommt, bleibt stumm
+  live.sprich('Das ist ein langer Satz, der noch weitergeht.', 1500, false); await s.waitForSelector('[data-z=spricht]');
+  await s.click('.orb'); await s.waitForSelector('[data-z=hoert]');
+  live.sprich('und weiter und weiter', 1500, false); await s.waitForTimeout(350);
+  assert.equal(await s.locator('[data-z=spricht]').count(), 0);
+  live.sprich('', 50); await s.waitForTimeout(150);
+  // goAway mitten im Satz: erst fertig sprechen
+  live.sprich('Noch ein ganzer Satz bis zum Schluss.', 1200, false); await s.waitForSelector('[data-z=spricht]');
+  await s.evaluate(() => import('./js/tafel.js').then(({ T }) => { delete T.stunde.fuehre; }));
+  live.sende({ goAway: { timeLeft: '20s' } }); await s.waitForTimeout(400);
+  assert.equal(live.aufbau.length, 1, 'zu früh gewechselt');
+  live.sprich('', 100);
+  await bis(() => live.aufbau.length === 2, 'Wechsel in der Pause', 6000);
+  assert.equal(live.aufbau[1].sessionResumption.handle, 'faden-1');
+  await ohneTakt(s);
+  // Gestörte Stimme: viel Ton, aber keine Mitschrift mehr
+  live.sprich('Der Anfang ist noch', 800, false);
+  for (let i = 0; i < 16 && live.aufbau.length === 2; i++) { live.sprich('', 700, false); await s.waitForTimeout(250); }
+  await bis(() => live.aufbau.length === 3, 'frische Verbindung');
+  assert.deepEqual(live.aufbau[2].sessionResumption, {});
+  await bis(() => /kam nicht richtig an.*Der Anfang ist noch/s.test(live.texte.at(-1)), 'Satz wird wiederholt');
+  assert.match((await protokoll())[0].grund, /gemini-3\.8-live: Google schickte Geräusche statt Sprache/);
+  await fertig(s);
+});
+
+test('Nimmt Google das erste Live-Modell nicht an, geht es mit dem zweiten weiter', async () => {
+  const live = new FalschesLive();
+  live.beimAufbau = (ws, m) => { if (/3\.8/.test(m.model)) { ws.close({ code: 1008, reason: 'models/gemini-3.8-live is not found' }); return false; } };
+  const [s] = await auf({}, live);
+  await s.click('.lehrerknopf'); await bis(() => live.texte.length === 1, 'Begrüßung');
+  assert.deepEqual(live.aufbau.map(a => a.model), ['models/gemini-3.8-live', 'models/gemini-live-1']);
+  assert.match(live.texte[0], /Die Stunde beginnt/);
+  await fertig(s);
+});
+
+for (const [name, groesse] of [['iPad quer', [1180, 820]], ['iPad hochkant', [820, 1180]], ['iPhone', [390, 844]]]) test(`Whiteboard-Schrift: nichts überdeckt sich oder Rubens Schrift, nichts ragt hinaus (${name})`, async () => {
+  const live = new FalschesLive(), [s] = await auf({ groesse, geraet: { finger: false } }, live), z = await zeiger(s);
+  await s.click('.lehrerknopf'); await bis(() => live.texte.length === 1, 'Begrüßung'); await ohneTakt(s);
+  const ruf = async (name, args) => { const n = live.antworten.length; live.werkzeug(name, args); await bis(() => live.antworten.length > n, name, 9000); assert.ok(!live.antworten.at(-1).response.fehler, JSON.stringify(live.antworten.at(-1))); };
+  await z.stift(Array.from({ length: 20 }, (_, i) => [120 + i * 9, 150 + 14 * Math.sin(i), .5]));
+  await ruf('zeige_text', { titel: 'Merke', kasten: 'merke', text: 'Die Zahl $1011_2$ hat vier Stellen, 1011_2 = 11_{10}.\n- erste Stelle zählt $2^3$\n- letzte zählt $2^0$' });
+  await ruf('zeige_formel', { text: 'Schritt für Schritt', latex: '\\begin{aligned}1011_2&=1\\cdot 2^3+0\\cdot 2^2+1\\cdot 2^1+1\\cdot 2^0\\\\&=8+0+2+1\\\\&=11\\end{aligned}' });
+  await ruf('zeige_tabelle', { titel: 'Beispieltabelle', kopf: ['*nr*', 'name', 'ort'], zeilen: [['1', 'Erfunden A', 'Dorf'], ['2', 'Erfunden B', 'Stadt']] });
+  await ruf('zeige_code', { sprache: 'sql', code: "SELECT name, ort\nFROM beispiel\nWHERE ort = 'Dorf' AND nr > 1 ORDER BY name;" });
+  await ruf('zeige_aufgabe', { text: 'Rechne $1101_2$ ins Zehnersystem um.', loesung: '13' });
+  await s.waitForTimeout(700);
+  const p = await s.locator('.lplatz').boundingBox();
+  assert.ok(p && p.y + 60 < groesse[1], 'Kein sichtbarer Platz zum Schreiben: ' + JSON.stringify(p));
+  await z.stift(Array.from({ length: 30 }, (_, i) => [p.x + 30 + i * 6, p.y + 40 + 14 * Math.sin(i), .5]));
+  await ruf('zeige_text', { text: 'Tipp: Schreib unter jede Stelle ihren Wert.', kasten: 'tipp' });
+  await ruf('zeige_formel', { latex: Array.from({ length: 14 }, (_, i) => `a_{${i}}\\cdot x^{${i}}`).join('+') });
+  await ruf('zeige_graph', { funktionen: [{ term: 'x^2-2', name: 'f' }], titel: 'Parabel' });
+  await s.waitForTimeout(300);
+  const r = await s.evaluate(async () => {
+    const { T } = await import('./js/tafel.js'), { form } = await import('./js/strich.js'), aus = [], u = T.brett.ansicht.s;
+    T.brett.seiten.forEach((q, i) => {
+      const L = (q.lehrer ?? []).map(e => { const el = document.querySelector(`[data-id="${e.id}"]`); return { ...e, echt: el.offsetHeight / u, voll: [...el.querySelectorAll('.formel,.stabelle,.scode')].map(f => [Math.max(f.scrollWidth, ...[...f.querySelectorAll('.katex-html,table,code')].map(x => x.getBoundingClientRect().right - f.getBoundingClientRect().left)), f.clientWidth]) }; });
+      for (const e of L) {
+        if (Math.abs(e.echt - e.h) > 6) aus.push(`${e.art}: Höhe ${e.h} statt ${e.echt.toFixed(0)}`);
+        if (e.x < 0 || e.x + e.b > 1000 || e.y < 0 || e.y + e.h > 1414) aus.push(`${e.art} ragt über die Seite`);
+        for (const [a, b] of e.voll) if (a > b + 2) aus.push(`${e.art} ist breiter als sein Feld: ${a} > ${b}`);
+        for (const f of L) if (f !== e && f.y < e.y + e.h && e.y < f.y + f.h) aus.push(`${e.art} überdeckt ${f.art}`);
+        for (const x of q.striche) { const R = form(x).rahmen; if (R[0] < e.x + e.b && R[2] > e.x && R[1] < e.y + e.h && R[3] > e.y) aus.push(`${e.art} überdeckt Handschrift`); }
+      }
+    });
+    return [aus, T.brett.seiten.length];
+  });
+  assert.deepEqual(r[0], []);
+  if (process.env.BILDER) for (const i of [0, 1]) { await s.evaluate(i => import('./js/tafel.js').then(({ T }) => T.brett.zuSeite(i)), i); await s.waitForTimeout(700); await s.screenshot({ path: `${process.env.BILDER}/tafel-${groesse[0]}-${i}.png` }); }
   await fertig(s);
 });
 
@@ -308,4 +401,4 @@ test('Schreiben bleibt flüssig, während der Lehrer zusieht (volle Seite, gedro
   await fertig(s);
 });
 
-describe('Lehrer', { concurrency: 2 }, () => { for (const [n, f] of liste) if (!process.env.NUR || new RegExp(process.env.NUR).test(n)) einzeln(n, { timeout: 45e3 }, f); });
+describe('Lehrer', { concurrency: 3 }, () => { for (const [n, f] of liste) if (!process.env.NUR || new RegExp(process.env.NUR).test(n)) einzeln(n, { timeout: 45e3 }, f); });

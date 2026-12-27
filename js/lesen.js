@@ -2,7 +2,7 @@
 //   1. Auf dem Gerät: Der Text aus PDFs wird direkt ausgelesen, Seite für Seite. Kostet keine Anfrage.
 //   2. Mit Gemini: nur Seiten, deren Text auf dem Gerät nicht zu holen ist (Fotos, Scans, Handschrift, kaputte Schriften), bis zu 25 in einer Anfrage.
 // Schritt 2 startet nur einmal von selbst, direkt nach dem Hinzufügen. Danach nur, wenn Ruben auf „Lesen“ tippt. Nichts wird von allein wiederholt.
-import { hole, aendere, finde, ordnerPfad } from './speicher.js';
+import { hole, aendere, finde, ordnerPfad, lager, geraet } from './speicher.js';
 import { FAECHER, fach as holeFach } from './faecher.js';
 import { holeDatei, nacheinander } from './dateien.js';
 import { mitPdf, pdfInhalt, pdfSeite, istLeer, alsJpeg } from './bilder.js';
@@ -12,6 +12,7 @@ import { istThemenblatt } from './themenblatt.js';
 import { frage, teil, S, hatSchluessel } from './gemini.js';
 import { protokolliere, arbeite } from './protokoll.js';
 import { mehrzahl } from './hilfe.js';
+import { merke, erledigt, gemerkt } from './weiter.js';
 
 export const ARTEN = { arbeitsblatt: 'Arbeitsblatt', heft: 'Hefteintrag', buch: 'Buchseite', arbeit: 'Alte Arbeit', hinweis: 'Hinweise zur Arbeit', sonstiges: 'Sonstiges' };
 /** So viele Bildseiten gehen in eine Anfrage. */
@@ -68,6 +69,10 @@ export function leseStand(e) {
 /** Seite des Eintrags → [Datei, Seite darin] */
 export const wo = (e, n) => { if (!e.umfang) return [e.dateien?.[0], n]; for (const [i, u] of (e.umfang ?? []).entries()) { if (n <= u) return [e.dateien[i], n]; n -= u; } return []; };
 
+/** Zwischenstand: Jede ausgelesene Seite liegt sofort im Gerät. Geht die App mittendrin zu, geht es genau dort weiter. */
+const zwischen = lager('dateien'), zkey = (id, d, i) => `zwischen:${id}:${FASSUNG}:${d}:${i}`;
+const zwischenWeg = async (id, nur = null) => { for (const k of nur ?? await zwischen.namen()) if (String(k).startsWith(`zwischen:${id}:`)) await zwischen.weg(k); };
+
 async function liesLokal(fach, id) {
   const pfad = ordnerPfad(fach), e = finde(pfad, 'eintraege', id);
   if (!e?.dateien?.length) return;
@@ -76,14 +81,18 @@ async function liesLokal(fach, id) {
   zeig(id, 'Wird gelesen …');
   try {
     let n = 0;
-    for (const p of e.dateien) {
+    const vorher = new Set((await zwischen.namen()).filter(k => k.startsWith(`zwischen:${id}:${FASSUNG}:`)));
+    for (const [di, p] of e.dateien.entries()) {
       if (!p.endsWith('.pdf')) { umfang.push(1); bilder.push(++n); continue; }
-      const S = [];
+      const S = [], schon = [...vorher].filter(k => k.startsWith(zkey(id, di, ''))).length;
       const seiten = await mitPdf(p, async d => {
         for (let i = 1; i <= d.numPages; i++) {
-          zeig(id, `Liest Seite ${n + i} von ${n + d.numPages}`);
-          arbeit.stand(`Seite ${i} von ${d.numPages}`);
+          const k = zkey(id, di, i), da = vorher.has(k) && await zwischen.hole(k);
+          if (da) { S.push(da); continue; }
+          zeig(id, schon && i <= schon + 8 ? `Macht weiter bei Seite ${n + i} von ${n + d.numPages}` : `Liest Seite ${n + i} von ${n + d.numPages}`);
+          arbeit.stand(`Seite ${n + i} von ${n + d.numPages}`);
           S.push(await pdfInhalt(p, i));
+          await zwischen.setze(k, S.at(-1)).catch(() => {});
         }
         // Doppelbuchstaben, die das PDF verschluckt hat, aus dem Wortschatz des ganzen Dokuments zurückholen
         const gelernt = lerneSchrift(S.map(s => s.stuecke));
@@ -93,7 +102,10 @@ async function liesLokal(fach, id) {
           if (l) T.set(n + i, text);
           if (!alsBild && !s.hand) continue;
           // Leere Rückseiten gleich aussortieren, sie würden nur Anfragen kosten
-          if (!l && geprueft++ < 60) { const c = await pdfSeite(p, i, 160), nichts = istLeer(c); c.width = 0; if (nichts) continue; }
+          if (!l && geprueft++ < 60) {
+            if (s.leer == null) { const c = await pdfSeite(p, i, 160); s.leer = istLeer(c); c.width = 0; await zwischen.setze(zkey(id, di, i), s).catch(() => {}); }
+            if (s.leer) continue;
+          }
           bilder.push(n + i);
           if (!alsBild) nurHand.push(n + i);
         }
@@ -110,6 +122,8 @@ async function liesLokal(fach, id) {
     aendere(pfad, 'eintraege', id, { seiten: n, umfang, fassung: FASSUNG, bildSeiten: bilder.length ? bilder : undefined, nurHand: nurHand.length ? nurHand : undefined, ungelesen: bilder.length > 0 || undefined, lesefehler: undefined, inhalt: jetzt.inhalt || anfang });
     sucheThemenblatt(fach, id, T);
     pannen.delete(id);
+    absturzWeg(id);
+    zwischenWeg(id).catch(() => {});
   } catch (x) {
     // Noch nicht abgeglichen oder offline: beim nächsten Öffnen noch einmal. Kaputtes PDF: bleibt als Fehler stehen.
     if (/beschädigt|Passwort|leer/.test(x.message)) aendere(pfad, 'eintraege', id, { lesefehler: x.message });
@@ -216,31 +230,46 @@ let bilderLaufen = null;
 /** Bildseiten lesen lassen. Beim ersten Fehler ist Schluss. hoechstens = Anzahl Anfragen */
 export function liesBilder(fach, { ids, hoechstens = 1 } = {}) {
   if (bilderLaufen) return bilderLaufen;
+  const job = `bilder:${fach}`;
   bilderLaufen = (async () => {
     for (let i = 0; i < hoechstens; i++) {
+      merke(job, { ids, hoechstens: hoechstens - i, ...(i && { neu: 0 }) });      // Was fertig ist, steht schon im Ordner. Offen ist nur der Rest.
       if (i) await new Promise(ok => setTimeout(ok, 5000));       // Minutenlimit schonen
       if (!await liesBuendel(fach, ids)) break;
     }
-  })().finally(() => { bilderLaufen = null; });
+  })().finally(() => { bilderLaufen = null; erledigt(job); });
   return bilderLaufen;
 }
 /** Nach dem Hinzufügen: Text sofort, Bilder nur, wenn eine einzige Anfrage reicht. Sonst fragt der Ordner nach. */
 export async function nachDemHinzufuegen(fach, ids) {
+  const job = `neu:${fach}`;
+  merke(job, { ids: ids = [...new Set([...(gemerkt(job)?.ids ?? []), ...ids])] });
   // Es kann schon ein Durchgang laufen, der die neuen noch nicht kennt: dann noch einmal
   while (hole(ordnerPfad(fach)).eintraege.some(e => ids.includes(e.id) && brauchtLokal(e) && !pannen.has(e.id))) await liesOffene();
+  erledigt(job);
   const n = hole(ordnerPfad(fach)).eintraege.filter(e => ids.includes(e.id)).reduce((n, e) => n + bildSeiten(e).length, 0);
   if (n && n <= BUENDEL && hatSchluessel() && navigator.onLine && !bilderLaufen) await liesBilder(fach, { ids }).catch(() => {});
 }
 /** „Neu lesen lassen“ */
 export async function liesNeu(fach, id) {
-  pannen.delete(id);
+  pannen.delete(id); absturzWeg(id);
+  await zwischenWeg(id).catch(() => {});
   aendere(ordnerPfad(fach), 'eintraege', id, { ungelesen: true, unscharf: undefined, seiten: undefined, umfang: undefined, fassung: undefined, bildSeiten: undefined, nurHand: undefined, lesefehler: undefined, inhalt: '' });
   await nachDemHinzufuegen(fach, [id]);
 }
-/** Nach einem Absturz mitten im Lesen: nicht von vorn anfangen und wieder abstürzen, sondern sagen, was war. */
+const absturzWeg = id => { const a = geraet.hole('abstuerze', {}) ?? {}; if (id in a) { delete a[id]; geraet.setze('abstuerze', Object.keys(a).length ? a : null); } };
+/**
+ * Die App ging beim Lesen zu. Normalerweise macht sie von selbst an derselben Stelle weiter (liesOffene, die fertigen Seiten liegen im Gerät).
+ * Nur wenn sie zweimal an genau derselben Seite zuging, liegt es an der Seite: Dann ist Schluss, sonst stürzt sie immer wieder ab.
+ */
 export function nachAbsturz(liste) {
-  for (const [k] of liste) {
+  const a = geraet.hole('abstuerze', {}) ?? {};
+  for (const [k, v] of liste) {
     const [, fach, id] = /^lesen:([a-z]+):(.+)$/.exec(k) ?? [];
-    if (id && finde(ordnerPfad(fach), 'eintraege', id)) aendere(ordnerPfad(fach), 'eintraege', id, { lesefehler: 'Die App ging beim Lesen zu. Tipp auf „Neu lesen lassen“.' });
+    if (!id || !v?.text || !finde(ordnerPfad(fach), 'eintraege', id)) continue;
+    if (a[id] !== v.text) { a[id] = v.text; continue; }
+    delete a[id];
+    aendere(ordnerPfad(fach), 'eintraege', id, { lesefehler: `Die App ging zweimal an derselben Stelle zu (${v.text}). Tipp auf „Neu lesen lassen“.` });
   }
+  geraet.setze('abstuerze', Object.keys(a).length ? a : null);
 }

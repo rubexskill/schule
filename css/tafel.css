@@ -105,24 +105,69 @@
 @font-face{font-family:"Patrick Hand";src:url(../fonts/patrick-hand.woff2) format("woff2");font-display:swap}
 .lehrerebene{--u:1px;transition:opacity .25s}
 .lehrerebene.aus{opacity:0;visibility:hidden}
-.lz{position:absolute;font-family:"Patrick Hand",Inter,sans-serif;font-size:calc(var(--u)*var(--g,30));line-height:1.24;color:var(--l1);--pp:#FDFDFB;--l1:#0B8272;--l2:#D92B24;--l3:#0A5FD6;--l4:#C96A00;overflow-wrap:break-word;-webkit-hyphens:none;hyphens:none}
-.lz.aufdunkel{--pp:#1C1C1E;--l1:#5FE3D0;--l2:#FF7A73;--l3:#7DBDFF;--l4:#FFB340}
-.lz b{font-weight:400;text-decoration:underline;text-decoration-thickness:.07em;text-underline-offset:.12em}
-.lz.f-fehler{color:var(--l2)}.lz.f-aufgabe{color:var(--l1)}
-.lz .katex{font-size:1.04em}.lz .katex-display{margin:.15em 0;text-align:left}.lz .katex-display>.katex{text-align:left}
-.l-formel .formel{font-size:1.1em;padding:.1em 0;width:max-content;max-width:100%}
-.lz .unter{font-size:.84em;opacity:.85}
-.l-aufgabe{padding:calc(var(--u)*12) calc(var(--u)*18) calc(var(--u)*14);border:calc(var(--u)*2.4) solid currentColor;border-radius:calc(var(--u)*20);background:color-mix(in srgb,var(--l1) 7%,transparent)}
-.l-aufgabe .akopf{font-size:.76em;opacity:.8;margin-bottom:.1em}
+.lz{position:absolute;color:var(--l1);--pp:#FDFDFB;--l1:#0B8272;--l2:#D92B24;--l3:#0A5FD6;--l4:#B85C00;--lt:#0C4F47;--lf:#EAF5F2;overflow-wrap:break-word;-webkit-hyphens:none;hyphens:none}
+.lz.aufdunkel{--pp:#1C1C1E;--l1:#5FE3D0;--l2:#FF7A73;--l3:#7DBDFF;--l4:#FFB340;--lt:#C9F3EB;--lf:#1D2F2D}
+.lz.f-fehler{color:var(--l2)}
+/* Ab Version 12: Druckschrift, untereinander wie im Heft. Farbe Türkis, damit sie sich von Rubens Schrift abhebt. */
+.lz.neu{font-family:Inter,sans-serif;font-size:calc(var(--u)*var(--g,26));font-weight:480;line-height:1.42;color:var(--lt)}
+.lz.neu.f-fehler{color:var(--l2)}
+.lz.neu p,.lz.neu ul,.lz.neu ol{margin:0}.lz.neu>*+*{margin-top:.4em}
+.lz.neu b{font-weight:700}
+.lkopf{font-size:.72em;font-weight:720;letter-spacing:.01em;color:var(--l1);line-height:1.3}
+.lz.neu .lkopf+*{margin-top:.25em}
+.lz.neu .unter{font-size:.9em;opacity:.9}
+.l-aufgabe.neu,.lz.kasten{padding:.62em .8em .7em;border-radius:.7em;background:var(--lf)}
+.l-aufgabe.neu{border:calc(var(--u)*2.4) solid var(--l1)}
+.l-aufgabe.neu .lkopf{font-size:.8em}
+.lz.kasten{border-left:calc(var(--u)*7) solid var(--l1)}
+.lz.k-fehler{border-color:var(--l2);background:color-mix(in srgb,var(--l2) 9%,var(--pp));--l1:var(--l2)}
+.lz.k-beispiel{border-color:var(--l3);background:color-mix(in srgb,var(--l3) 8%,var(--pp))}.lz.k-beispiel .lkopf{color:var(--l3)}
+.lz.k-tipp{border-color:var(--l4);background:color-mix(in srgb,var(--l4) 9%,var(--pp))}.lz.k-tipp .lkopf{color:var(--l4)}
+.lz.notiz{line-height:1.25;font-weight:600}
+.lz.neu p+ul,.lz.neu p+ol,.lz.neu ul+p{margin-top:.2em}
+.lz.neu .stabelle table{background:var(--pp)}.lz.neu .stabelle th{background:var(--lf)}.lz.neu .scode{background:var(--lf)}
+.l-formel.neu{padding-left:.8em}
+.l-formel.neu .formel{font-size:1.12em}
+.lplatz{position:absolute;border:calc(var(--u)*2) dashed rgba(11,130,114,.32);border-radius:calc(var(--u)*18);transition:top .3s,height .3s}
+.lplatz.aufdunkel{border-color:rgba(95,227,208,.3)}
+.lplatz span{position:absolute;right:.9em;top:.55em;font:600 calc(var(--u)*17)/1 Inter,sans-serif;color:rgba(11,130,114,.6)}.lplatz.aufdunkel span{color:rgba(95,227,208,.6)}
+
+/* Gesetztes in Whiteboard und Erklärungen (js/satz.js). --k: so weit verkleinert, dass es in die Breite passt */
+.formel{max-width:100%;overflow:hidden;padding:.12em 0}
+.formel .katex-display{margin:0;text-align:left}.formel .katex-display>.katex{text-align:left;font-size:calc(1.12em*var(--k,1));padding:.06em 0}
+.zeilig .katex{font-size:calc(1.12em*var(--k,1));line-height:1.55}
+.katex{font-size:1.08em}
+.stabelle{overflow:hidden;font-size:calc(.86em*var(--k,1))}
+.stabelle table{border-collapse:separate;border-spacing:0;border:1.5px solid color-mix(in srgb,currentColor 32%,transparent);border-radius:.55em;overflow:hidden}
+.stabelle th,.stabelle td{padding:.34em .7em;text-align:left;vertical-align:top;border-top:1px solid color-mix(in srgb,currentColor 20%,transparent);border-left:1px solid color-mix(in srgb,currentColor 20%,transparent)}
+.stabelle tr>:first-child{border-left:0}.stabelle thead th,.stabelle tbody:first-child tr:first-child td{border-top:0}
+.stabelle th{font-weight:680;background:color-mix(in srgb,currentColor 9%,transparent);white-space:nowrap}.stabelle u{text-underline-offset:.18em}
+.scode{margin:0;padding:.6em .8em;border-radius:.6em;overflow:hidden;background:color-mix(in srgb,currentColor 7%,transparent);font:500 calc(.82em*var(--k,1))/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre;tab-size:2}
+.scode code{display:inline-block;font:inherit}
+.cw{color:var(--l3);font-weight:680}.cs{color:var(--l4)}.cz{color:var(--l2)}.ck{opacity:.6;font-style:italic}
+.lz.neu :not(pre)>code{font:500 .9em/1.3 ui-monospace,SFMono-Regular,Menlo,monospace;background:color-mix(in srgb,currentColor 9%,transparent);border-radius:.3em;padding:.06em .3em}
+.lz.neu ul,.lz.neu ol{padding-left:1.35em}.lz.neu li+li{margin-top:.18em}.lz.neu li::marker{color:var(--l1);font-weight:700}
+.lz.neu h2,.lz.neu h3,.lz.neu h4,.lz.neu h5{font-size:1.02em;font-weight:720;margin:0;color:var(--l1)}
+.lz.neu sup,.lz.neu sub,.etext sup,.etext sub{font-size:.7em;line-height:0}
+
+/* Vor Version 12 geschrieben: sieht weiter so aus, sonst passte die gemerkte Größe nicht mehr */
+.lz.alt{font-family:"Patrick Hand",Inter,sans-serif;font-size:calc(var(--u)*var(--g,30));line-height:1.24;color:var(--l1)}
+.lz.alt.f-fehler{color:var(--l2)}
+.lz.alt b{font-weight:400;text-decoration:underline;text-decoration-thickness:.07em;text-underline-offset:.12em}
+.lz.alt .katex{font-size:1.04em}.lz.alt .katex-display{margin:.15em 0;text-align:left}.lz.alt .katex-display>.katex{text-align:left}
+.l-formel.alt .formel{font-size:1.1em;padding:.1em 0;width:max-content;max-width:100%}
+.lz.alt .unter{font-size:.84em;opacity:.85}
+.l-aufgabe.alt{padding:calc(var(--u)*12) calc(var(--u)*18) calc(var(--u)*14);border:calc(var(--u)*2.4) solid currentColor;border-radius:calc(var(--u)*20);background:color-mix(in srgb,var(--l1) 7%,transparent)}
+.l-aufgabe.alt .akopf{font-size:.76em;opacity:.8;margin-bottom:.1em}
 .l-marke{line-height:1.15}
 .marke{overflow:visible;fill:none;stroke:currentColor;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
 .l-graph svg,.l-skizze svg{width:100%;height:auto;overflow:hidden;background:color-mix(in srgb,var(--l1) 5%,transparent);border-radius:calc(var(--u)*12)}
 .graph .gitter{stroke:currentColor;opacity:.16;stroke-width:1}.graph .achse{stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
-.graph .zahl{font:14px "Patrick Hand",sans-serif;fill:currentColor;opacity:.85}.graph .name{font:19px "Patrick Hand",sans-serif;fill:currentColor}
+.graph .zahl{font:500 13px Inter,sans-serif;fill:currentColor;opacity:.85}.graph .name{font:650 16px Inter,sans-serif;fill:currentColor}
 .graph text,.skizze text{paint-order:stroke;stroke:var(--pp);stroke-width:.24em;stroke-linejoin:round}
 .graph .kurve{fill:none;stroke-width:3;stroke-linejoin:round;stroke-linecap:round}.graph .punkt{fill:var(--l2)}
-.skizze .zug{fill:none;stroke-width:.7;stroke-linecap:round;stroke-linejoin:round}.skizze .stext{font:4.4px "Patrick Hand",sans-serif}
-.schreibt-an.l-text,.schreibt-an.l-formel,.schreibt-an.l-aufgabe{animation:schreibe .9s cubic-bezier(.4,.1,.5,1) both}
+.skizze .zug{fill:none;stroke-width:.7;stroke-linecap:round;stroke-linejoin:round}.skizze .stext{font:600 3.5px Inter,sans-serif}
+.schreibt-an.l-text,.schreibt-an.l-formel,.schreibt-an.l-aufgabe,.schreibt-an.l-tabelle,.schreibt-an.l-code{animation:schreibe .9s cubic-bezier(.4,.1,.5,1) both}
 @keyframes schreibe{from{clip-path:inset(-10% 100% -10% -5%)}to{clip-path:inset(-10% -5% -10% -5%)}}
 .schreibt-an .marke path,.schreibt-an .kurve,.schreibt-an path.zug{stroke-dasharray:1;animation:ziehe .8s ease-out both}
 @keyframes ziehe{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}

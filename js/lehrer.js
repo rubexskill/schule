@@ -7,6 +7,7 @@ import { aktionen } from './akt.js';
 import { liveHeute } from './zaehler.js';
 import { ANSICHT, beiAenderung, geraet } from './speicher.js';
 import { quelleAmBrett } from './quelle.js';
+import { merke, erledigt } from './weiter.js';
 
 const TEXTE = { verbindet: 'Verbindet …', hoert: 'Hört zu', denkt: 'Denkt nach', spricht: 'Spricht' };
 
@@ -56,6 +57,7 @@ export function richteEin(T, el) {
       beiZustand: zeichneLeiste, beiLaut: pegel, melde: t => meldung(t, null, 6500),
       beiEnde: f => {
         stunde = null;
+        erledigt('stunde');
         zeichneLeiste();
         el.classList.remove('stundelaeuft');
         if (f) meldung(f.message, null, 7000);
@@ -73,7 +75,7 @@ export function richteEin(T, el) {
     ({ start: starte, orb: () => stunde?.tippe(), stumm: () => stunde?.stumm(!stunde.ton?.stumm), ende: () => stunde?.beende() })[b.dataset.l]?.();
   });
   let weg = 0;
-  const sicht = () => { if (document.hidden) { stunde?.sichere(); weg = setTimeout(() => stunde?.beende(), 90e3); } else { clearTimeout(weg); stunde?.haltWach(); } };
+  const sicht = () => { if (document.hidden) { stunde?.sichere(); if (stunde && T.f) merke('stunde', { weg: `fach=${T.f.id}&tafel=${T.w.tafel || T.id || ''}&k=${encodeURIComponent(T.klausur || '')}&thema=${encodeURIComponent(T.w.thema ?? '')}&modus=${T.w.modus ?? ''}` }); weg = setTimeout(() => stunde?.beende(), 90e3); } else { clearTimeout(weg); erledigt('stunde'); stunde?.haltWach(); } };
   document.addEventListener('visibilitychange', sicht);
   const ab = beiAenderung(pfad => { if (pfad === ANSICHT && !stunde) zeichneLeiste(); });
   T.schliesse = () => { T.geht = true; quelle.zu(); ab(); document.removeEventListener('visibilitychange', sicht); stunde?.beende(); };

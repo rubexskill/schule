@@ -3,11 +3,14 @@
 //   ersatz  ohne Live: Du sprichst, nach einer kurzen Pause geht Ton + Bild als normale Anfrage raus, die Antwort liest das Gerät vor
 import { Leitung } from './live.js';
 import { oeffneTon, alsWav } from './ton.js';
-import { frage, teil, gesperrtBis, LIVE, LimitFehler, KiFehler } from './gemini.js';
+import { frage, teil, gesperrtBis, liveModelle, LimitFehler, KiFehler } from './gemini.js';
 import { anweisung, werkzeugeLive, werkzeugText, ANTWORT, PRUEFUNG, HANDSCHRIFT, ordnerInhalt } from './auftrag.js';
 import { alsBase64, neueId, klemme } from './hilfe.js';
 import { geraet, lager } from './speicher.js';
-import { ladeKatex } from './schrift.js';
+import { ladeKatex, PLATZ } from './schrift.js';
+import { Takt } from './takt.js';
+import { liveHeute } from './zaehler.js';
+import { protokolliere } from './protokoll.js';
 import { holeDatei } from './dateien.js';
 import { ladeTexte } from './texte.js';
 import { alsJpeg, bildVon } from './bilder.js';
@@ -18,6 +21,8 @@ import { quellenName } from './quelle.js';
 import { wo } from './lesen.js';
 
 const sitzungen = lager('sitzungen');
+/** Wie lange eine Verbindung mit gemini-live-1 hält, bevor sie in einer Pause erneuert wird: Danach kippt laut Google-Forum oft die Stimme. */
+const FRISCH_NACH = 4.5 * 60e3;
 const zahlen = l => (Array.isArray(l) ? l.map(Number) : []).filter(Number.isFinite);
 
 export class Stunde {
@@ -29,6 +34,9 @@ export class Stunde {
     /** Die angeschriebene Aufgabe: { text, loesung }. Die Lösung sieht nur der Lehrer. */
     this.aufgabe = null;
     this.gruendlich = !!geraet.hole('gruendlich');
+    this.takter = new Takt(); this.kette = Promise.resolve();
+    /** Der laufende Beitrag des Lehrers: Sekunden Ton, geschriebener Text, wann zuletzt Text kam */
+    this.rede = null; this.verwirf = false; this.stoerungen = 0; this.versucht = new Set();
   }
   setze(z) { if (this.zustand !== z && !this.vorbei) { this.zustand = z; this.h.beiZustand(z); } }
 
@@ -40,7 +48,7 @@ export class Stunde {
     ladeKatex().catch(() => {});
     this.ton = await oeffneTon({
       beiTon: (b, laut) => this.hoere(b, laut), beiLaut: l => { if (this.zustand === 'spricht') this.h.beiLaut(Math.min(1, l * 4)); },
-      beiStimme: an => { if (an) this.setze('spricht'); else if (this.zustand === 'spricht') this.setze('hoert'); },
+      beiStimme: an => { if (an) this.setze('spricht'); else { if (this.zustand === 'spricht') this.setze('hoert'); if (this.takter.ende) this.takter.ende = Date.now(); this.redeEnde(); } },
     });
     if (this.vorbei) return this.ton.zu();
     this.haltWach();
@@ -48,20 +56,25 @@ export class Stunde {
     await texte;             // damit der Lehrer die PDFs aus dem Ordner kennt
     if (this.vorbei) return;
     if (geraet.hole('ohneLive')) return this.ohneLive();
-    const bis = gesperrtBis(LIVE[0]);
-    if (bis) return this.ohneLive(new LimitFehler(bis).message.replace('Das kostenlose Limit ist für den Moment aufgebraucht.', 'Live-Limit erreicht.'));
-    this.mitLive();
+    const modell = this.naechstesModell();
+    if (!modell) return this.ohneLive(new LimitFehler(Math.min(...liveModelle().map(gesperrtBis))).message.replace('Das kostenlose Limit ist für den Moment aufgebraucht.', 'Live-Limit erreicht.'));
+    this.mitLive(modell);
   }
+  naechstesModell() { return liveModelle().find(m => !gesperrtBis(m) && !this.versucht.has(m)); }
 
   // ── Live ────────────────────────────────────────────────
-  mitLive() {
+  mitLive(modell) {
     this.art = 'live';
+    this.versucht.add(modell);
+    const neu = /^gemini-live-/.test(modell);        // Nur diese Reihe kennt die Denkstufen
     this.leitung = new Leitung({
-      schluessel: geraet.hole('gemini'), modell: LIVE[0],
+      schluessel: geraet.hole('gemini'), modell,
       aufbau: {
-        generationConfig: { responseModalities: ['AUDIO'], mediaResolution: 'MEDIA_RESOLUTION_HIGH', speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: geraet.hole('stimme') || 'Kore' } }, languageCode: 'de-DE' }, ...(this.gruendlich && { thinkingConfig: { thinkingLevel: 'MEDIUM' } }) },
+        generationConfig: { responseModalities: ['AUDIO'], mediaResolution: 'MEDIA_RESOLUTION_HIGH', speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: geraet.hole('stimme') || 'Kore' } }, languageCode: 'de-DE' }, ...(this.gruendlich && neu && { thinkingConfig: { thinkingLevel: 'MEDIUM' } }) },
         systemInstruction: { parts: [{ text: anweisung(this.ziel) }] }, tools: werkzeugeLive(),
         inputAudioTranscription: {}, outputAudioTranscription: {},
+        // Weniger empfindlich, sonst unterbrechen ihn der Stift auf dem Glas oder ein Räuspern
+        realtimeInputConfig: { automaticActivityDetection: { startOfSpeechSensitivity: 'START_SENSITIVITY_LOW', prefixPaddingMs: 200, silenceDurationMs: 800 } },
         contextWindowCompression: { triggerTokens: 24000, slidingWindow: { targetTokens: 12000 } },   // sonst wäre nach 2 Minuten Schluss
       },
       h: {
@@ -69,20 +82,60 @@ export class Stunde {
           this.weit = true;
           this.setze('hoert');
           await this.sendeBild();
-          if (!wieder) this.leitung.text('(Die Stunde beginnt jetzt. Begrüß ihn in einem Satz und fang an.)');
-          else if (!faden) this.leitung.text(`(Die Verbindung war kurz weg. Mach nahtlos weiter, ohne neue Begrüßung. Bisher:\n${this.verlaufText(2500)})`);
+          const bisher = () => `Bisher:\n${this.verlaufText(2500)}${this.takter.aufgabe ? `\nOffene Aufgabe am Whiteboard: ${this.takter.aufgabe.text}${this.takter.aufgabe.loesung ? ` (Lösung: ${this.takter.aufgabe.loesung})` : ''}` : ''}`, nochmal = this.nochmal;
+          this.nochmal = '';
+          if (!wieder && !this.protokoll.length) this.sag('[App] Die Stunde beginnt jetzt. Begrüß ihn in einem kurzen Satz und fang sofort an.');
+          else if (nochmal) this.sag(`[App] Dein letzter Beitrag kam nicht richtig an. Sag ihn noch einmal kurz und mach dann weiter, ohne Begrüßung und ohne es zu erwähnen. ${bisher()}`);
+          else if (wieder && faden) return;
+          else if (this.leise) this.leitung.kontext(`[App] Die Verbindung wurde erneuert. Er arbeitet gerade, sag nichts, bis er dich braucht. ${bisher()}`);
+          else this.sag(`[App] Die Verbindung war kurz weg. Mach nahtlos weiter, ohne neue Begrüßung. ${bisher()}`);
+          this.leise = false;
         },
-        beiTon: b => { this.aktiv = Date.now(); this.ton.spiele(b); },
-        beiText: (wer, t) => this.notiere(wer, t),
-        beiUnterbrochen: () => { this.ton.still(); this.setze('hoert'); },
-        beiFertig: weiter => { if (!this.ton.spricht) this.setze(weiter ? 'denkt' : 'hoert'); },
+        beiTon: (b, rate) => this.nimmTon(b, rate),
+        beiText: (wer, t) => { if (wer === 'lehrer') { if (this.verwirf) return; if (this.rede) { this.rede.zeichen += t.length; this.rede.text = Date.now(); } this.hatText = true; } this.notiere(wer, t); },
+        beiUnterbrochen: () => { this.verwirf = false; this.ton.still(); this.setze('hoert'); this.redeEnde(true); },
+        beiFertig: weiter => { this.verwirf = false; this.ton.ende(); if (this.rede) this.rede.komplett = true; if (!this.ton.spricht) { this.setze(weiter ? 'denkt' : 'hoert'); this.redeEnde(); } },
         beiWerkzeug: a => this.werkzeug(a),
         beiAbbruch: ids => ids.forEach(id => this.abgebrochen.add(id)),
-        beiWeg: () => { this.ton.still(); this.setze('verbindet'); },
+        beiWeg: () => { this.verwirf = false; this.ton.ende(); this.rede = null; this.setze('verbindet'); },
         beiEnde: f => this.liveAus(f),
       },
     });
     this.leitung.verbinde();
+  }
+  /** Ein Stück Stimme vom Lehrer */
+  nimmTon(b, rate) {
+    if (this.verwirf) return;
+    this.aktiv = Date.now();
+    if (!this.rede) { this.rede = { sek: 0, zeichen: 0, text: Date.now(), seit: Date.now() }; this.takter.lehrerBeginnt(); clearTimeout(this.denkUhr); }
+    const R = this.rede;
+    R.sek += b.length / 2 / rate;
+    // Bekannter Fehler bei Google: Mitten im Satz kommen nur noch Geräusche, die Mitschrift bricht ab. Gesprochen werden mindestens 9 Zeichen pro Sekunde.
+    if (this.hatText && R.sek > R.zeichen / 9 + 6 && Date.now() - R.text > 2500) return this.stimmeKaputt();
+    this.ton.spiele(b, rate);
+  }
+  stimmeKaputt() {
+    const min = ((Date.now() - (this.leitung?.seit ?? Date.now())) / 60e3).toFixed(1).replace('.', ',');
+    protokolliere('Stimme', `${this.leitung?.modell}: Google schickte Geräusche statt Sprache, nach ${min} Min. Verbindung erneuert`);
+    this.ton.still(); this.rede = null;
+    this.nochmal = 'ja';
+    // Beim zweiten Mal lieber das andere Modell, sonst nur eine frische Verbindung
+    const anders = ++this.stoerungen % 2 === 0 && /^gemini-live-/.test(this.leitung.modell) && this.naechstesModell();
+    if (this.stoerungen > 5) return void (this.leitung.schliesse(), this.liveAus(new KiFehler('Die Stimme von Google ist gerade gestört.')));
+    if (anders) { this.leitung.schliesse(); this.mitLive(anders); } else this.leitung.frisch();
+  }
+  /** Beitrag zu Ende gesprochen (nicht nur fertig übertragen) */
+  redeEnde(abgebrochen) {
+    const R = this.rede;
+    if (!R || !(R.komplett || abgebrochen) || this.ton?.spricht && !abgebrochen) return;
+    this.rede = null;
+    const l = this.protokoll.at(-1);
+    this.takter.lehrerFertig(Date.now(), l?.wer === 'lehrer' ? l.text : '');
+  }
+  /** Wink an den Lehrer: Darauf antwortet er laut. */
+  sag(text) {
+    if (this.leitung?.text(text)) { if (this.zustand === 'hoert') this.setze('denkt'); clearTimeout(this.denkUhr); this.denkUhr = setTimeout(() => { if (this.zustand === 'denkt') this.setze('hoert'); }, 9000); return true; }
+    return false;
   }
   abgebrochen = new Set();
   /** Live geht nicht (mehr): bei Limit oder Störung ohne Live weitermachen, statt die Stunde abzubrechen. */
@@ -90,6 +143,9 @@ export class Stunde {
     if (this.vorbei) return;
     this.leitung = null;
     if (/offline|Schlüssel/.test(f.message)) return this.beende(f);
+    // Limit voll oder Modell nimmt den Aufbau nicht an: Das andere Modell hat sein eigenes Limit.
+    const anders = (f instanceof LimitFehler || f.aufbau) && this.naechstesModell();
+    if (anders) return this.mitLive(anders);
     this.ohneLive(f instanceof LimitFehler ? `Live-Limit erreicht. ${f.message.split('. ').at(-1)}` : f.message);
   }
   async werkzeug(a) {
@@ -106,7 +162,7 @@ export class Stunde {
     this.h.melde(warum ? `${warum} Bis dahin ohne Live: Sprich, und nach einer kurzen Pause antwortet der Lehrer.` : 'Sprich einfach. Nach einer kurzen Pause antwortet der Lehrer.');
     this.puffer = []; this.vor = []; this.boden = .01; this.ruhig = 0; this.redet = 0;
     this.verlauf = [];
-    if (this.protokoll.length) this.setze('hoert'); else this.frageErsatz(null, 'Die Stunde beginnt jetzt. Begrüß ihn in einem Satz und fang an.');
+    if (this.protokoll.length) this.setze('hoert'); else this.frageErsatz(null, '[App] Die Stunde beginnt jetzt. Begrüß ihn in einem kurzen Satz und fang sofort an.');
   }
   async frageErsatz(wav, text) {
     if (this.vorbei || this.laeuft) return;
@@ -118,13 +174,13 @@ export class Stunde {
       if (gross) bilder.push(await teil(gross));
       const a = await frage([...(wav ? [await teil(wav)] : []), ...bilder, ...(this.nachtrag ? [this.nachtrag] : []), text ?? `${gross ? 'Die Bilder zeigen' : 'Das Bild zeigt'} das Whiteboard jetzt. Antworte auf das, was er sagt.`], {
         art: 'klug', wofuer: 'Stunde ohne Live', denken: this.gruendlich ? 'medium' : 'low', schema: ANTWORT, verlauf: this.verlauf.slice(-16), signal: this.laeuft.signal,
-        system: `${anweisung(this.ziel, { live: false })}\n\nANTWORT\nDu hörst seine Aufnahme und antwortest als JSON. „sprechen“ wird vorgelesen. Unter „tafel“ stehen deine Handgriffe am Whiteboard:\n${werkzeugText()}`,
+        system: `${anweisung(this.ziel, { live: false })}\n\nANTWORT\nDu hörst seine Aufnahme und antwortest als JSON. Hier gibt es keine Nachfrage zwischendurch: Beende jeden Beitrag mit einer Aufgabe am Whiteboard oder einer Frage zum Stoff. „sprechen“ wird vorgelesen. Unter „tafel“ stehen deine Handgriffe am Whiteboard:\n${werkzeugText()}`,
       });
       if (this.vorbei) return;
       if (a.gehoert) this.notiere('schueler', a.gehoert);
       if (a.sprechen) this.notiere('lehrer', a.sprechen);
       const hand = Array.isArray(a.tafel) ? a.tafel : [];
-      this.nachtrag = '';
+      this.nachtrag = ''; this.takter.lehrerBeginnt();
       this.verlauf.push({ role: 'user', parts: [{ text: a.gehoert || text || '(schaut aufs Whiteboard)' }] }, { role: 'model', parts: [{ text: JSON.stringify({ sprechen: a.sprechen ?? '', tafel: hand.map(x => ({ werkzeug: x.werkzeug, text: x.text ?? x.latex ?? x.titel })) }) }] });
       for (const x of hand) try { const r = await this.tue(x.werkzeug, x); if (r?.achtung) this.nachtrag += `(${r.achtung}) `; } catch (e) { console.warn('Handgriff', x.werkzeug, e.message); this.nachtrag += `(${x.werkzeug} ging nicht: ${e.message}) `; }
       if (a.sprechen) await this.sprich(a.sprechen);
@@ -151,15 +207,19 @@ export class Stunde {
   }
   /** Antippen des Kreises: unterbrechen, oder ohne Worte draufschauen lassen. */
   tippe() {
-    if (this.zustand === 'spricht') { this.stille?.(); this.ton.still(); this.setze('hoert'); return; }
-    if (this.art === 'ersatz' && this.zustand === 'hoert') { if (this.redet) this.abschicken(); else this.frageErsatz(null, 'Er sagt nichts, sondern bittet dich, auf das Whiteboard zu schauen. Prüf, was er geschrieben hat, und hilf ihm weiter.'); }
-    else if (this.art === 'live' && this.zustand === 'hoert') this.sendeBild().then(() => this.leitung?.text('(Er bittet dich, jetzt auf das Whiteboard zu schauen.)'));
+    // Der Rest seines Satzes ist oft schon unterwegs: Alles bis zum Ende dieses Beitrags wird weggeworfen, sonst redet er mitten im Satz weiter.
+    if (this.zustand === 'spricht') { this.stille?.(); this.ton.still(); if (this.rede && !this.rede.komplett) this.verwirf = true; this.setze('hoert'); this.redeEnde(true); return; }
+    if (this.art === 'ersatz' && this.zustand === 'hoert') { if (this.redet) this.abschicken(); else this.frageErsatz(null, '[App] Er bittet dich, auf das Whiteboard zu schauen. Prüf, was er geschrieben hat, hilf ihm weiter und führ die Stunde fort.'); }
+    else if (this.art === 'live' && this.zustand === 'hoert') this.sendeBild().then(() => this.sag('[App] Er bittet dich, jetzt auf das Whiteboard zu schauen. Prüf, was er geschrieben hat, und hilf ihm weiter.'));
   }
 
   // ── Hören ───────────────────────────────────────────────
   hoere(bytes, laut) {
     if (this.zustand !== 'spricht') this.h.beiLaut(Math.min(1, laut * 6));
     if (this.art === 'live') {
+      if (this.ton.spricht && !this.dazwischen(bytes, laut)) return;
+      this.lautSeit = laut > .03 ? (this.lautSeit ?? 0) + 1 : 0;
+      if (this.lautSeit >= 4) this.takter.spricht(Date.now());       // ein Klopfen mit dem Stift ist noch kein Wort
       if (laut > .03) { if (Date.now() - (this.sprach ?? 0) > 1500 && this.neu && !this.brett.zeichnet) this.sendeBild(); this.sprach = this.aktiv = Date.now(); }
       this.leitung?.ton(bytes);
       return;
@@ -172,10 +232,23 @@ export class Stunde {
     if (spricht) { this.redet++; this.ruhig = 0; this.aktiv = Date.now(); } else this.ruhig++;
     if (this.ruhig > 38 || this.puffer.length > 25 * 75) { if (this.redet > 7) this.abschicken(); else { this.redet = 0; this.ruhig = 0; this.puffer = []; } }   // 1,5 s Pause = fertig
   }
+  /**
+   * Während der Lehrer spricht: Kommt Rubens Stimme dazwischen, geht sie raus (dann hört der Lehrer auf). Reste der eigenen Stimme aus dem
+   * Lautsprecher und Klopfen vom Stift werden zu Stille, sonst unterbricht der Lehrer sich selbst mitten im Satz. → true = so senden
+   */
+  dazwischen(bytes, laut) {
+    const j = Date.now(), grenze = Math.max(.025, (this.echo ??= .006) * 3.5), V = this.vorTon ??= [];
+    if (laut > grenze) this.drueber = (this.drueber ?? 0) + 1; else { this.drueber = Math.max(0, (this.drueber ?? 0) - 1); this.echo = this.echo * .97 + laut * .03; }
+    if (j < (this.offenBis ?? 0)) { if (laut > grenze) this.offenBis = j + 1000; return true; }
+    V.push(bytes); if (V.length > 7) V.shift();
+    if (this.drueber >= 5) { this.offenBis = j + 1000; for (const b of V.splice(0, V.length - 1)) this.leitung?.ton(b); V.length = 0; return true; }      // 0,2 s Sprache am Stück
+    this.leitung?.ton(new Uint8Array(bytes.length));
+    return false;
+  }
   abschicken() { const w = alsWav(this.puffer); this.puffer = []; this.redet = this.ruhig = 0; this.frageErsatz(w); }
 
   // ── Sehen ───────────────────────────────────────────────
-  merkeAenderung() { this.neu = true; this.geaendert = this.aktiv = Date.now(); }
+  merkeAenderung() { this.neu = this.schriftPruefen = true; this.geaendert = this.aktiv = Date.now(); }
   /** Andere Seite, anderer Ausschnitt oder der Lehrer hat selbst geschrieben: Dann braucht er wieder den Überblick. */
   merkeAnsicht() { this.neu = this.weit = true; }
   tick() {
@@ -184,8 +257,28 @@ export class Stunde {
     if (this.art === 'live' && this.neu && !this.brett.zeichnet && this.zustand !== 'verbindet' && j - this.zuletzt > 1000 && (j - this.geaendert > 700 || j - this.zuletzt > 4000)) this.sendeBild();
     // Stummgeschaltet: ab und zu ein Hauch Stille, sonst legt Google nach zwei Minuten auf.
     if (this.art === 'live' && this.ton?.stumm && j - (this.stillGesendet ?? 0) > 25e3) { this.stillGesendet = j; this.leitung?.ton(new Uint8Array(3200)); }
+    this.fuehre(j);
     if (j - this.aktiv > 12 * 60e3) { this.h.melde('12 Minuten war es still, darum ist die Stunde beendet.'); this.beende(); }
     if (j - (this.gesichert ?? 0) > 10e3 && this.protokoll.length) { this.gesichert = j; this.sichere(); }
+  }
+  /** Der Lehrer führt: Hier entscheidet sich viermal pro Sekunde, ob er einen Wink braucht (js/takt.js). */
+  fuehre(j) {
+    const T = this.takter, stift = this.brett.zeichnet;
+    if (!this.art) return;
+    if (this.schriftPruefen && !stift) { this.schriftPruefen = false; this.sammleFrisches(); }
+    const n = this.geschrieben.at(-1)?.id;
+    if (n && n !== this.letzterStrich) { this.letzterStrich = n; T.schreibt(j); } else if (stift && T.neu) T.schrift = j;
+    const still = this.zustand === 'hoert' && !this.ton?.spricht && !this.rede && !stift && !document.hidden;
+    if (this.art === 'live') {
+      const L = this.leitung, ruhig = still && !T.wartet && !T.liest && j - T.sprach > 2500;
+      L?.pruefeWechsel(ruhig);
+      if (L?.offen && ruhig && /^gemini-live-/.test(L.modell) && j - L.seit > FRISCH_NACH && liveHeute().rest > 3) { this.leise = true; return L.frisch(); }
+    }
+    const w = T.entscheide(j, { frei: still && !this.laeuft && (this.art === 'ersatz' || !!this.leitung?.offen), nurSchrift: this.art === 'ersatz' });
+    if (!w) return;
+    if (w.art === 'lies') return void this.leseSchrift(false).then(r => { T.gelesen(r); if (r?.zeilen?.length && r.zeilen.join() !== this.notiert) { this.notiert = r.zeilen.join(); this.notiere('schueler', `[schreibt] ${r.zeilen.join(' / ').slice(0, 400)}`, true); } }, () => T.gelesen(null));
+    if (this.art === 'ersatz') this.frageErsatz(null, w.text);
+    else (this.neu ? this.sendeBild() : Promise.resolve()).then(() => this.sag(w.text));
   }
   /** Neue Striche mit Uhrzeit merken. schriftOffen = im Live-Gespräch noch nicht groß gezeigt */
   sammleFrisches() {
@@ -240,30 +333,57 @@ export class Stunde {
     return { i, feld: [x0, y0 - o, x1, y1 - o] };
   }
 
+  /** Angeschrieben wird erst, wenn der Stift kurz ruht: Sonst säße die Lehrerschrift dort, wo Ruben gerade weiterschreibt. Der Reihe nach, damit nichts durcheinanderkommt. */
+  anschreiben(e) {
+    const lauf = this.kette.then(async () => {
+      for (const ende = Date.now() + 6000; Date.now() < ende && (this.brett.zeichnet || Date.now() - (this.geschrieben.at(-1)?.t ?? 0) < 700);) await new Promise(ok => setTimeout(ok, 120));
+      if (this.vorbei) throw new Error('Die Stunde ist vorbei.');
+      this.sammleFrisches();
+      const l = this.geschrieben.at(-1);
+      if (l && l.t > (this.angeschrieben ?? 0)) this.schrift.weiterAuf(l.seite);
+      const n = typeof e === 'function' ? e() : this.schrift.schreibe(e);
+      this.angeschrieben = Date.now();
+      this.letzte.push(n.id);
+      this.merkeAnsicht();
+      return 'steht am Whiteboard';
+    });
+    this.kette = lauf.catch(() => {});
+    return lauf;
+  }
+
   // ── Werkzeuge ───────────────────────────────────────────
   async tue(name, a) {
-    const S = this.schrift, bei = zahlen(a.bei), ort = bei.length === 2 && this.karte ? this.stelle([bei[0], bei[1], bei[0], bei[1]]) : null, wo = ort ? { seite: ort.i, bei: [ort.feld[0], ort.feld[1]] } : {};
-    const merke = e => { this.letzte.push(e.id); return 'steht am Whiteboard'; };
-    const text = String(a.text ?? '').trim();
-    if (!['lies_handschrift', 'ordner_lesen', 'genau_pruefen', 'zeige_quelle', 'quelle_schliessen'].includes(name)) this.merkeAnsicht();
-    if (/[$]|\\\w/.test(text) || a.latex) await ladeKatex();
+    const S = this.schrift, text = String(a.text ?? '').trim(), titel = String(a.titel ?? '').trim(), mitTitel = titel && { titel };
+    if (['wische_weg', 'neue_seite'].includes(name)) this.merkeAnsicht();
+    if (/^zeige_/.test(name)) await ladeKatex().catch(() => {});
     switch (name) {
-      case 'zeige_text': if (!text) throw new Error('Text fehlt'); return merke(S.schreibe({ art: 'text', text, b: 540 }, wo));
-      case 'zeige_formel': if (!a.latex) throw new Error('LaTeX fehlt'); return merke(S.schreibe({ art: 'formel', latex: a.latex, ...(text && { text }), b: 760 }, wo));
-      case 'zeige_aufgabe':
+      case 'zeige_text': if (!text) throw new Error('Text fehlt'); return this.anschreiben({ art: 'text', text, ...mitTitel, ...(['merke', 'beispiel', 'tipp', 'fehler'].includes(a.kasten) && { kasten: a.kasten }) });
+      case 'zeige_formel': if (!a.latex) throw new Error('LaTeX fehlt'); return this.anschreiben({ art: 'formel', latex: a.latex, ...(text && { text }) });
+      case 'zeige_tabelle': if (!a.zeilen?.length && !a.kopf?.length) throw new Error('Zeilen fehlen'); return this.anschreiben({ art: 'tabelle', kopf: (a.kopf ?? []).map(String), zeilen: (a.zeilen ?? []).slice(0, 30).map(z => [].concat(z).map(String)), ...mitTitel });
+      case 'zeige_code': if (!String(a.code ?? '').trim()) throw new Error('Code fehlt'); return this.anschreiben({ art: 'code', code: String(a.code).slice(0, 4000), sprache: a.sprache ?? '', ...mitTitel });
+      case 'zeige_aufgabe': {
         if (!text && !a.latex) throw new Error('Text fehlt');
         this.aufgabe = { text: [text, a.latex].filter(Boolean).join(' '), loesung: String(a.loesung ?? '').trim() };
-        return merke(S.schreibe({ art: 'aufgabe', farbe: 'aufgabe', text, ...(a.titel && { titel: a.titel }), ...(a.latex && { latex: a.latex }), b: 640 }, wo));
-      case 'zeige_graph': return merke(S.schreibe({ art: 'graph', funktionen: a.funktionen ?? [], x_min: a.x_min, x_max: a.x_max, y_min: a.y_min, y_max: a.y_max, punkte: a.punkte ?? [], ...(a.titel && { titel: a.titel }), b: 480 }, wo));
-      case 'zeige_skizze': return merke(S.schreibe({ art: 'skizze', elemente: a.elemente ?? [], ...(a.titel && { titel: a.titel }), b: 520 }, wo));
+        this.takter.stellt(this.aufgabe);
+        this.nrAufgabe = (this.nrAufgabe ?? 0) + 1;
+        return this.anschreiben({ art: 'aufgabe', text, titel: titel || `Aufgabe ${this.nrAufgabe}`, ...(a.latex && { latex: a.latex }), platz: PLATZ[a.platz] ?? PLATZ.mittel });
+      }
+      case 'zeige_graph': return this.anschreiben({ art: 'graph', funktionen: a.funktionen ?? [], x_min: a.x_min, x_max: a.x_max, y_min: a.y_min, y_max: a.y_max, punkte: a.punkte ?? [], ...mitTitel });
+      case 'zeige_skizze': return this.anschreiben({ art: 'skizze', elemente: a.elemente ?? [], ...mitTitel });
       case 'markiere': {
         const box = zahlen(a.box_2d);
         if (box.length !== 4 || !this.karte) throw new Error('box_2d braucht vier Zahlen: oben, links, unten, rechts');
-        const { i, feld } = this.stelle(box);
-        return merke(S.markiere(i, feld, { form: a.art === 'richtig' ? 'haken' : a.art === 'hinweis' ? 'unterstrichen' : 'kreis', farbe: a.art === 'fehler' ? 'fehler' : 'erklaerung', text }));
+        const { i, feld } = this.stelle(box), id = this.brett.seiten[i].id;
+        return this.anschreiben(() => S.markiere(Math.max(0, this.brett.seiten.findIndex(s => s.id === id)), feld, { form: a.art === 'richtig' ? 'haken' : a.art === 'hinweis' ? 'unterstrichen' : 'kreis', farbe: a.art === 'fehler' ? 'fehler' : 'erklaerung', text }));
       }
-      case 'wische_weg': if (a.was === 'seite') S.leere(this.brett.seiten[this.brett.aktuelleSeite()].id); else S.entferne([this.letzte.pop()]); return 'weggewischt';
-      case 'neue_seite': { const i = this.brett.aktuelleSeite(), s = this.brett.seiten[i]; this.brett.neueSeite({ id: neueId(), papier: s.papier, grund: s.grund, striche: [], lehrer: [] }, i + 1); return 'leere Seite ist da'; }
+      case 'wische_weg': await this.kette; if (a.was === 'seite') S.leere(this.brett.seiten[this.brett.aktuelleSeite()].id); else S.entferne([this.letzte.pop()]); return 'weggewischt';
+      case 'neue_seite': {
+        await this.kette;
+        const i = this.brett.aktuelleSeite(), s = this.brett.seiten[i];
+        const n = !s.striche.length && !s.lehrer?.length && !s.bild ? s : this.brett.neueSeite({ id: neueId(), papier: s.papier, grund: s.grund, striche: [], lehrer: [] }, i + 1);
+        S.weiterAuf(n.id); this.angeschrieben = Date.now();
+        return 'leere Seite ist da';
+      }
       case 'zeige_quelle': {
         const e = ordnerInhalt(this.ziel.fach, a.blatt)?.e, stelle = String(a.stelle ?? '').trim();
         if (!e?.dateien?.length) throw new Error('Dieses Blatt gibt es im Ordner nicht. Nimm eine Kennung aus dem Ordner, erfinde keine.');
@@ -287,15 +407,15 @@ export class Stunde {
     const [pfad, nr] = wo(e, seite);
     if (!pfad) return;
     const b = pfad.endsWith('.pdf') ? await alsJpeg(await bildVon(`${pfad}#${nr}`), .8) : await holeDatei(pfad);
-    if (this.leitung?.bild(alsBase64(new Uint8Array(await b.arrayBuffer())))) { this.leitung.text(`(Das letzte Bild zeigt „${quellenName(e, seite)}“ aus dem Ordner, nicht das Whiteboard.)`); this.zuletzt = Date.now() + 5000; }
+    if (this.leitung?.bild(alsBase64(new Uint8Array(await b.arrayBuffer())))) { this.leitung.kontext(`[App] Das letzte Bild zeigt „${quellenName(e, seite)}“ aus dem Ordner, nicht das Whiteboard.`); this.zuletzt = Date.now() + 5000; }
   }
   /** Fragen zu Stellen, die man auch anders lesen könnte */
   zweifel(a) { return (Array.isArray(a.unsicher) ? a.unsicher : []).map(u => String(u?.frage ?? '').trim() || (u?.moeglich?.length > 1 ? `Meinst du ${u.moeglich.slice(0, 2).join(' oder ')}?` : '')).filter(Boolean).slice(0, 3); }
   /** Die Handschrift von einem Lese-Modell Zeichen für Zeichen lesen lassen. Dasselbe wird nie zweimal gelesen, pro Stunde höchstens 40-mal. */
-  async liesSchrift(alles) {
+  async leseSchrift(alles) {
     const f = !alles && this.schriftfeld(Date.now() - 4 * 60e3, 800), sicht = this.brett.sichtbar();
     const S = f ? [this.brett.seiten[f.i]] : this.brett.seiten.slice(sicht[0], sicht[1] + 1), k = `${f ? f.feld.map(Math.round) : 'alles'}|${S.map(s => s.striche.map(x => x.id).join()).join('|')}`;
-    if (!S.some(s => s.striche.length)) return 'Er hat noch nichts geschrieben.';
+    if (!S.some(s => s.striche.length)) return null;
     if (!this.gelesen.has(k)) {
       if (this.geleseneMale >= 40) throw new Error('Für diese Stunde ist das genaue Lesen aufgebraucht. Lies im letzten Bild und frag nach, wenn du unsicher bist.');
       this.geleseneMale++;
@@ -312,8 +432,15 @@ export class Stunde {
     const Z = (Array.isArray(a.zeilen) ? a.zeilen : []).map(z => String(z?.text ?? z).trim()).filter(Boolean), F = this.zweifel(a);
     // Mit der Aufgabe im Kopf lesen: Passt die letzte Zeile oder eine ihrer möglichen Lesarten zur Lösung, braucht es keine Rückfrage. Weiter oben kann noch die Antwort von vorhin stehen.
     const L = this.aufgabe?.loesung, letzte = zahlen(a.zeilen?.at?.(-1)?.box_2d), zuletzt = u => { const b = zahlen(u.box_2d), m = (b[0] + b[2]) / 2; return Z.length < 2 || (letzte.length === 4 && b.length === 4 && m >= letzte[0] - 10 && m <= letzte[2] + 10); };
-    if (L && (passt(Z.at(-1), L) || a.unsicher.some(u => zuletzt(u) && u.moeglich.some(m => passt(m, L))))) return { da_steht: Z.length ? Z : [L], loesung_deiner_aufgabe: L, anweisung: `Das Ergebnis passt zur Lösung. Stimmt auch der Rechenweg, sag kurz „Richtig, ${L}“, als ganze Zahl oder Term gesprochen. Frag nicht nach, was da steht.` };
-    return { da_steht: Z.length ? Z : 'nichts Lesbares', ...(L && { loesung_deiner_aufgabe: L }), ...(a.skizze && { skizze: a.skizze }), ...(F.length ? { unsicher: F, anweisung: `Frag ihn das jetzt, bevor du weitermachst: ${F[0]}` } : { hinweis: 'Keine unsichere Stelle, also nicht nachfragen. Nenn Zahlen als ganze Zahl, nicht Ziffer für Ziffer.' }) };
+    const richtig = !!L && (passt(Z.at(-1), L) || a.unsicher.some(u => zuletzt(u) && u.moeglich.some(m => passt(m, L))));
+    return { zeilen: Z.length ? Z : richtig ? [L] : [], fragen: richtig ? [] : F, frage: richtig ? '' : F[0] ?? '', passt: richtig, loesung: L ?? '', fertig: a.fertig !== false, skizze: a.skizze ?? '' };
+  }
+  /** Dasselbe als Werkzeug für den Lehrer */
+  async liesSchrift(alles) {
+    const r = await this.leseSchrift(alles);
+    if (!r) return 'Er hat noch nichts geschrieben.';
+    if (r.passt) return { da_steht: r.zeilen, loesung_deiner_aufgabe: r.loesung, anweisung: `Das Ergebnis passt zur Lösung. Stimmt auch der Rechenweg, sag kurz „Richtig, ${r.loesung}“, als ganze Zahl oder Term gesprochen. Frag nicht nach, was da steht. Dann geht es gleich weiter.` };
+    return { da_steht: r.zeilen.length ? r.zeilen : 'nichts Lesbares', ...(r.loesung && { loesung_deiner_aufgabe: r.loesung }), ...(r.skizze && { skizze: r.skizze }), ...(r.fragen.length ? { unsicher: r.fragen, anweisung: `Frag ihn das jetzt, bevor du weitermachst: ${r.fragen[0]}` } : { hinweis: 'Keine unsichere Stelle, also nicht nachfragen. Nenn Zahlen als ganze Zahl, nicht Ziffer für Ziffer.' }) };
   }
   /** Zweifel, ob „11“ eine Zahl ist, klärt der Abstand der Striche: Stehen sie eng, ist es eine. */
   echteZweifel(a, karte) {
@@ -337,10 +464,10 @@ export class Stunde {
   }
 
   // ── Mitschrift (nur Text, nur bis zur Auswertung) ───────
-  notiere(wer, t) {
+  notiere(wer, t, ganz) {
     const l = this.protokoll.at(-1);
-    if (l?.wer === wer) l.text += t; else this.protokoll.push({ wer, text: t.trimStart() });
-    if (wer === 'schueler' && this.art === 'live') { clearTimeout(this.denkUhr); this.denkUhr = setTimeout(() => { if (this.zustand === 'hoert' && !this.ton.spricht) { this.setze('denkt'); this.denkUhr = setTimeout(() => { if (this.zustand === 'denkt') this.setze('hoert'); }, 9000); } }, 700); }
+    if (l?.wer === wer) l.text += (ganz ? '\n' : '') + t; else this.protokoll.push({ wer, text: t.trimStart() });
+    if (wer === 'schueler' && this.art === 'live' && !ganz) { clearTimeout(this.denkUhr); this.denkUhr = setTimeout(() => { if (this.zustand === 'hoert' && !this.ton.spricht) { this.setze('denkt'); this.denkUhr = setTimeout(() => { if (this.zustand === 'denkt') this.setze('hoert'); }, 9000); } }, 700); }
   }
   verlaufText(max) { const t = this.protokoll.map(p => `${p.wer === 'lehrer' ? 'Lehrer' : 'Schüler'}: ${p.text.trim()}`).join('\n'); return t.length > max ? '… ' + t.slice(-max) : t; }
   get lohnt() { return this.protokoll.filter(p => p.wer === 'schueler' && p.text.trim().length > 3).length >= 2; }
@@ -357,6 +484,7 @@ export class Stunde {
     this.leitung?.schliesse();
     this.stille?.();
     this.ton?.zu();
+    this.schrift.erledigt();
     this.wach?.release?.().catch(() => {});
     this.sichere();
     this.h.beiEnde(fehler);

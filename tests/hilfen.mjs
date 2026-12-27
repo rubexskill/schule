@@ -140,7 +140,7 @@ export const mitMikro = () => chromium.launch({ args: ['--use-fake-device-for-me
 
 /** Nachgebaute Live API. ablauf(server, nachricht, nr) antwortet auf Texte und Werkzeug-Antworten des Browsers. */
 export class FalschesLive {
-  constructor(ablauf = () => {}) { this.ablauf = ablauf; this.aufbau = []; this.bilder = []; this.texte = []; this.antworten = []; this.ton = 0; this.ws = []; }
+  constructor(ablauf = (L, m) => { if (typeof m === 'string') L.sprich('Gut.', 120); }) { this.ablauf = ablauf; this.aufbau = []; this.bilder = []; this.texte = []; this.antworten = []; this.kontext = []; this.ton = 0; this.ws = []; }
   verbinde(ws) {
     this.ws.push(ws);
     const nr = this.ws.length;
@@ -150,12 +150,14 @@ export class FalschesLive {
       const r = m.realtimeInput;
       if (r?.audio) this.ton++;
       if (r?.video) this.bilder.push(r.video.data);
-      if (r?.text) { this.texte.push(r.text); this.ablauf(this, r.text, nr); }
+      const C = m.clientContent, ct = C?.turns?.at(-1)?.parts?.[0]?.text, text = r?.text ?? ct;
+      if (ct && !C.turnComplete) this.kontext.push(ct); else if (text) { this.texte.push(text); this.ablauf(this, text, nr); }
       for (const a of m.toolResponse?.functionResponses ?? []) { this.antworten.push(a); this.ablauf(this, a, nr); }
     });
   }
   sende(o) { this.ws.at(-1).send(JSON.stringify(o)); }
-  sprich(text, ms = 400) { const b = Buffer.alloc(24 * ms * 2); for (let i = 0; i < b.length / 2; i++) b.writeInt16LE(Math.round(6000 * Math.sin(i / 12)), i * 2); this.sende({ serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: 'audio/pcm;rate=24000', data: b.toString('base64') } }] }, outputTranscription: { text } } }); this.sende({ serverContent: { turnComplete: true } }); }
+  /** ms Ton mit Mitschrift. ende: false = der Beitrag geht noch weiter */
+  sprich(text, ms = 400, ende = true) { const b = Buffer.alloc(24 * ms * 2); for (let i = 0; i < b.length / 2; i++) b.writeInt16LE(Math.round(6000 * Math.sin(i / 12)), i * 2); this.sende({ serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: 'audio/pcm;rate=24000', data: b.toString('base64') } }] }, ...(text && { outputTranscription: { text } }) } }); if (ende) this.sende({ serverContent: { turnComplete: true } }); }
   hoere(text) { this.sende({ serverContent: { inputTranscription: { text } } }); }
   werkzeug(name, args, id = name + Math.random()) { this.sende({ toolCall: { functionCalls: [{ id, name, args }] } }); return id; }
 }

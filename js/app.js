@@ -2,7 +2,7 @@
 import './hoehe.js';
 import './rand.js';
 import { $, zeige, html } from './hilfe.js';
-import { lade, beiAenderung } from './speicher.js';
+import { lade, beiAenderung, geraet } from './speicher.js';
 import { starteSync, beiZustand, zustand } from './sync.js';
 import { tag, uhr, wannWar } from './zeit.js';
 import { istOffen, meldung } from './blatt.js';
@@ -60,6 +60,7 @@ aktionen.geh = e => geh(e.dataset.weg);
 await lade();
 const abstuerze = abgebrochen();
 if (abstuerze.some(([k]) => k.startsWith('lesen:'))) (await import('./lesen.js')).nachAbsturz(abstuerze);
+if (abstuerze.length || geraet.hole('auftraege')) setTimeout(() => import('./weiter.js').then(m => m.weiter(abstuerze)).catch(e => console.warn(e)), 700);
 zeichneFuss();
 beiAenderung(pfad => {
   if (jetzt?.fehlt && !liesWeg().fehlt) return void wechsle();      // Link vom Dashboard, Daten kamen erst jetzt an

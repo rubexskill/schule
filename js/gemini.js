@@ -9,7 +9,12 @@ import { zaehleAnfrage } from './zaehler.js';
 import { protokolliere, arbeite } from './protokoll.js';
 
 const API = 'https://generativelanguage.googleapis.com/v1beta';
-export const LIVE = ['gemini-live-1'];
+/**
+ * Modelle fürs Live-Gespräch, das erste zuerst. gemini-live-1 ist neuer, aber laut Google-Forum kippt seine Stimme nach einigen Minuten oft
+ * in unverständliche Geräusche (Stand 27.12.2026, Quellen in FORTSCHRITT.md). gemini-3.8-live zeigte das dort in keinem Gespräch.
+ */
+const LIVE_MODELLE = ['gemini-3.8-live', 'gemini-live-1'];
+export const liveModelle = () => (geraet.hole('liveNeu') ? LIVE_MODELLE.toReversed() : LIVE_MODELLE);
 /** Reihenfolge = erst das beste, dann Ersatz. Stand Dezember 2026, alle in der kostenlosen Stufe. */
 const KETTEN = {
   // Erklären, Rechnen prüfen, Stunde auswerten: das beste Modell, aber nur etwa 20 Anfragen am Tag
@@ -62,7 +67,13 @@ function hintergrund() {
   let war = document.hidden;
   const f = () => { war ||= document.hidden; };
   document.addEventListener('visibilitychange', f);
-  return { get war() { return war; }, ende: () => document.removeEventListener('visibilitychange', f) };
+  return { get war() { return war; }, neu() { war = document.hidden; }, ende: () => document.removeEventListener('visibilitychange', f) };
+}
+/** Bis die App wieder vorne ist und das Netz da ist (nach dem Aufwachen dauert das manchmal ein paar Sekunden) */
+async function wiederDa(signal) {
+  while (document.hidden) await new Promise((ok, nein) => { document.addEventListener('visibilitychange', ok, { once: true }); signal?.addEventListener('abort', () => nein(signal.reason), { once: true }); });
+  for (let i = 0; i < 20 && !navigator.onLine; i++) await warte(500, signal);
+  await warte(600, signal);
 }
 /** Bildschirm anlassen, solange etwas läuft. Geht er aus, bricht iOS die Anfrage ab. */
 export async function wachBleiben() { try { const w = await navigator.wakeLock?.request('screen'); return () => w?.release().catch(() => {}); } catch { return () => {}; } }
@@ -72,7 +83,8 @@ export async function wachBleiben() { try { const w = await navigator.wakeLock?.
  * art: 'klug' | 'viel'. wofuer: steht im Fehlerprotokoll. denken: 'low' | 'medium' | 'high'. verlauf: frühere Beiträge [{ role, parts }]
  *
  * Sparsam: Pro Aufruf gehen höchstens zwei Anfragen raus. Die zweite gibt es nur, wenn Google überlastet ist (nach einer Pause)
- * oder das Limit eines Modells voll ist (dann gleich mit dem nächsten Modell). Alles andere wird sofort als Fehler gemeldet.
+ * oder das Limit eines Modells voll ist (dann gleich mit dem nächsten Modell), oder wenn iOS die erste abgebrochen hat, weil die App
+ * im Hintergrund war (dann, sobald sie wieder vorne ist). Alles andere wird sofort als Fehler gemeldet.
  */
 export async function frage(teile, { art = 'klug', wofuer = 'Gemini', schema, system, denken = 'low', verlauf = [], signal, schluessel = geraet.hole('gemini'), modelle = KETTEN[art], pause = 5000 } = {}) {
   if (!schluessel) throw new KiFehler('Trag zuerst in den Einstellungen den kostenlosen Gemini-Schlüssel ein.');
@@ -86,9 +98,11 @@ export async function frage(teile, { art = 'klug', wofuer = 'Gemini', schema, sy
   const melde = (text, genau, m) => { protokolliere(wofuer, `${genau}${m ? ` · ${m} · ${gross}` : ''}`); return new KiFehler(text); };
   if (daten.length > HOECHSTENS) throw melde('Das ist zu groß für eine Anfrage.', `Zu groß (${gross}), nicht abgeschickt`);
   const arbeit = arbeite(wofuer), hg = hintergrund(), schlafe = wachBleiben();
-  let letzter = null, uebrig = 2;
+  let letzter = null, uebrig = 2, unterbrochen = false;
   try {
-    for (const m of modelle) {
+    const M = [...modelle];
+    for (let i = 0; i < M.length; i++) {
+      const m = M[i];
       if (gesperrtBis(m)) continue;
       if (!uebrig--) break;
       if (letzter) await warte(pause, signal);
@@ -102,8 +116,9 @@ export async function frage(teile, { art = 'klug', wofuer = 'Gemini', schema, sy
       } catch (e) {
         if (signal?.aborted) throw e;
         if (!a?.ok && a) j = {};
+        else if (hg.war && !unterbrochen && uebrig) { unterbrochen = true; protokolliere(wofuer, `Unterbrochen ${dauer()}, App war im Hintergrund. Einmal neu gestellt · ${m} · ${gross}`); await wiederDa(signal); hg.neu(); M.splice(i + 1, 0, m); letzter = null; continue; }
         else if (e.name === 'TimeoutError') throw melde('Google hat nach 3 Minuten nicht geantwortet. Versuch es später noch einmal.', `Zeitüberschreitung ${dauer()}`, m);
-        else if (hg.war) throw melde('Abgebrochen, weil die App im Hintergrund war. Lass sie offen, bis es fertig ist.', `Abgebrochen ${dauer()}, App war im Hintergrund`, m);
+        else if (hg.war) throw melde('Zweimal abgebrochen, weil die App im Hintergrund war. Lass sie kurz offen und versuch es noch einmal.', `Abgebrochen ${dauer()}, App war im Hintergrund`, m);
         else throw melde('Die Verbindung zu Google ist abgerissen. Versuch es noch einmal.', `Verbindung abgerissen ${dauer()} (${e.name})`, m);
       }
       if (a.ok) {

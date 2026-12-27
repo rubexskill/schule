@@ -1,10 +1,10 @@
 // Service Worker: App startet offline. Version immer zusammen mit js/version.js hochzählen.
-const VERSION = 11;
+const VERSION = 12;
 const CACHE = `schule-v${VERSION}`;
 const DATEIEN = [
   './', 'index.html', 'manifest.json', 'css/app.css', 'css/tafel.css', 'fonts/inter.woff2', 'fonts/patrick-hand.woff2',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
-  ...['akt', 'app', 'aufnahme', 'auftrag', 'auswerten', 'bilder', 'blatt', 'blick', 'brett', 'dateien', 'einstellungen', 'fach', 'faecher', 'farben', 'formulare', 'gemini', 'geste', 'github', 'graph', 'hilfe', 'hinzufuegen', 'hoehe', 'lehrer', 'lernen', 'lesen', 'live', 'mischen', 'ordner', 'pdftext', 'protokoll', 'quelle', 'rand', 'schrift', 'speicher', 'sprache', 'start', 'strich', 'stunde', 'sync', 'tafel', 'tafeln', 'texte', 'themen-ki', 'themenblatt', 'themenliste', 'ton', 'ton-werk', 'version', 'vokabeln', 'vokabelplan', 'vorbereiten', 'vorbereitung', 'weg', 'zaehler', 'zahlen', 'zeit'].map(n => `js/${n}.js`),
+  ...['akt', 'app', 'aufnahme', 'auftrag', 'auswerten', 'bilder', 'blatt', 'blick', 'brett', 'dateien', 'einstellungen', 'fach', 'faecher', 'farben', 'formulare', 'gemini', 'geste', 'github', 'graph', 'hilfe', 'hinzufuegen', 'hoehe', 'lehrer', 'lernen', 'lesen', 'live', 'mischen', 'ordner', 'pdftext', 'protokoll', 'quelle', 'rand', 'satz', 'schrift', 'speicher', 'sprache', 'start', 'strich', 'stunde', 'sync', 'tafel', 'tafeln', 'takt', 'weiter', 'themenlauf', 'texte', 'themen-ki', 'themenblatt', 'themenliste', 'ton', 'ton-werk', 'version', 'vokabeln', 'vokabelplan', 'vorbereiten', 'vorbereitung', 'weg', 'zaehler', 'zahlen', 'zeit'].map(n => `js/${n}.js`),
 ];
 
 self.addEventListener('install', e => {

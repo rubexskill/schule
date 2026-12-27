@@ -4,20 +4,19 @@ import { hole, finde, aendere, SCHULE, PLAN, POOL, ordnerPfad } from './speicher
 import { fach as holeFach, istVokabelTest } from './faecher.js';
 import { klausur, kommende, lernstand, inTagen, artName, wochentag, letzteArbeit, inDenPool, rueckeVor } from './lernen.js';
 import { themenMitStand, setzeThemen, vorbereitung, ohnePlatz, naechster, SCHRITT, lernplan } from './vorbereitung.js';
-import { themenAnfrage } from './auftrag.js';
 import { hatSchluessel } from './gemini.js';
 import { themenBlatt, fragThemenblatt, quellenKnoepfe } from './themenliste.js';
-import { erstelleThemen, themenblattVon, verdacht, neueBlaetter, abweichung, merkeBlatt } from './themen-ki.js';
+import { themenblattVon, neueBlaetter, abweichung, merkeBlatt } from './themen-ki.js';
+import { holeThemen, themenStand, beiThemen, entwurf, setzeEntwurf } from './themenlauf.js';
 import { zeigeQuelle } from './quelle.js';
 import { seitenkopf } from './fach.js';
 import { aktionen } from './akt.js';
 import { blatt, menue, meldung } from './blatt.js';
-import { protokolliere } from './protokoll.js';
 import { klausurForm } from './formulare.js';
 import { kurzesDatum, kurzZeit, tageBis } from './zeit.js';
 import { geh, liesWeg } from './weg.js';
-import { liesOffene, liesBilder, offeneBilder, beiLesen, leseStand, liest } from './lesen.js';
-import { ladeTexte, ladeText, textDa } from './texte.js';
+import { liesOffene, offeneBilder, beiLesen, leseStand, liest } from './lesen.js';
+import { ladeText, textDa } from './texte.js';
 
 export const dateien = (p, w) => [SCHULE, PLAN, POOL, ordnerPfad(w.fach)].includes(p);
 export const betritt = w => { versucht.clear(); rueckeVor(w.fach); liesOffene(); };
@@ -35,11 +34,12 @@ const kennung = w => (klausur(w.klausur) ? w.klausur : w.art === 'test' ? 'frei-
 const lage = () => { const w = liesWeg(), id = kennung(w), k = klausur(id); return { w, id, k, fach: w.fach, test: w.art === 'test', themen: themenMitStand(w.fach, id) }; };
 
 /** Text am Knopf „Aus dem Ordner“, während die Themenliste entsteht. Überlebt das Neuzeichnen. */
-let sucht = '';
-beiLesen(() => { const el = $('#seite'); if (sucht && $('.vorseite', el)) zeichne(el, liesWeg()); });
+const neu = () => { const el = $('#seite'), w = liesWeg(); if (w.seite === 'vorbereiten' && $('.vorseite', el)) zeichne(el, w); };
+beiThemen(neu);
+beiLesen(() => { const { fach, id } = lage(); if (fach && themenStand(fach, id)) neu(); });
 
 export function zeichne(el, w) {
-  const f = holeFach(w.fach), { id, k, test, themen } = lage(), name = test ? 'Test' : 'Arbeit';
+  const f = holeFach(w.fach), { id, k, test, themen } = lage(), sucht = themenStand(f.id, id), wartet = !sucht && entwurf(f.id, id), name = test ? 'Test' : 'Arbeit';
   const andere = kommende(f.id).filter(x => (x.art === 'test') === test && !istVokabelTest(x) && x.id !== id), stand = k ? lernstand(k) : themen.length ? Math.round(themen.reduce((n, t) => n + (t.stand ?? 0), 0) / themen.length) : 0;
   const weiter = themen.length ? themen.reduce((a, t) => ((t.stand ?? -1) < (a.stand ?? -1) ? t : a)) : null, B = neueBlaetter(f.id), hinweise = B.filter(e => e.art === 'hinweis');
   const kopf = html`<section class="karte vkopf"><div class="vzeile"><span class="links"><b>${k ? `${artName(k)} ${inTagen(k.datum).replace('T.', 'Tagen')}` : `${name} ohne Termin`}</b><small>${k ? `${wochentag(k.datum)} ${kurzesDatum(k.datum)}${k.zeit ? `, ${kurzZeit(k.zeit)}` : ''}` : 'Mit Termin zählt der Countdown und das Dashboard plant mit.'}</small></span>
@@ -47,8 +47,8 @@ export function zeichne(el, w) {
       ${themen.length ? html`<div class="vstand"><span class="balken"><i style="width:${stand}%"></i></span><b class="ziffern">${stand} %</b></div>` : ''}
       ${andere.length ? html`<div class="chips">${andere.slice(0, 3).map(a => html`<button class="chipknopf" data-akt="wechsleArbeit" data-weg="fach=${f.id}&${test ? 'test' : 'arbeit'}=${encodeURIComponent(a.id)}">${artName(a)} ${inTagen(a.datum)}</button>`)}</div>` : ''}</section>`;
   if (themen.length && !test) ladeThemenblatt(f.id);
-  const A = !test && !sucht ? abweichung(f.id, id, themen) : null, blattName = A && ((A.e.seiten ?? 1) > 1 ? `S. ${A.seiten.join(' und ')}` : `„${A.e.titel || 'Blatt'}“`);
-  const abgleich = !themen.length ? '' : sucht ? html`<section class="karte abgleich"><b>Neue Themenliste</b><small>${sucht}</small></section>`
+  const A = !test && !sucht && !wartet ? abweichung(f.id, id, themen) : null, blattName = A && ((A.e.seiten ?? 1) > 1 ? `S. ${A.seiten.join(' und ')}` : `„${A.e.titel || 'Blatt'}“`);
+  const abgleich = wartet ? html`<section class="karte abgleich"><b>Deine neue Themenliste ist fertig: ${mehrzahl(wartet.themen.length, 'Thema', 'Themen')}.</b><small>${themen.length ? 'Die alte gilt, bis du die neue sicherst.' : 'Sie gilt, sobald du sie sicherst.'}</small><div class="zweiknoepfe"><button class="knopf zweit" data-akt="entwurfWeg">Verwerfen</button><button class="knopf blau" data-akt="entwurfAuf">Ansehen</button></div></section>` : !themen.length ? '' : sucht ? html`<section class="karte abgleich"><b>Neue Themenliste</b><small>${sucht}</small></section>`
     : A ? html`<section class="karte abgleich"><b>${A.soll ? `Deine Themenliste (${blattName}) hat ${mehrzahl(A.soll, 'Thema', 'Themen')}, hier ${A.soll === A.ist ? 'stehen andere' : A.ist === 1 ? 'steht 1' : `stehen ${A.ist}`}.` : `Deine Themenliste (${blattName}) ist hier noch nicht übernommen.`} Aktualisieren?</b><small>Eine Anfrage. Du siehst die neue Liste zuerst, dein Lernstand bleibt gespeichert.</small><div class="zweiknoepfe"><button class="knopf zweit" data-akt="abgleichNein">So lassen</button><button class="knopf blau" data-akt="themenOrdner">Aktualisieren</button></div></section>` : '';
   const wahl = (akt, icon, titel, unter) => html`<button class="grossknopf tipp ${akt === 'themenOrdner' && sucht ? 'laedt' : ''}" data-akt="${akt}"><span class="fzeichen">${icon}</span><span><b>${titel}</b><small>${unter}</small></span></button>`;
   const ordner = wahl('themenOrdner', ICON.ordner, 'Aus dem Ordner', sucht ? (liest() && /Blätter werden/.test(sucht) && B.map(leseStand).find(s => s.art === 'laeuft' && /Seite/.test(s.text))?.text) || sucht : B.length ? `${mehrzahl(B.length, 'Blatt', 'Blätter')}${letzteArbeit(f.id) ? ' seit der letzten Arbeit' : ''}` : 'Seit der letzten Arbeit ist noch nichts drin'), selbst = wahl('themenSelbst', ICON.mikro, 'Themen selbst nennen', 'Tippen oder sprechen');
@@ -72,41 +72,25 @@ aktionen.themenAendern = () => { const { fach, themen } = lage(), b = themenblat
 aktionen.abgleichNein = () => { const { fach, id, themen } = lage(); setzeThemen(fach, id, themen, merkeBlatt(fach)); };
 aktionen.themenSelbst = () => oeffneListe([]);
 aktionen.themenOrdner = async () => {
-  const { fach, k, test } = lage(), B = neueBlaetter(fach);
+  const { fach, id, test } = lage(), B = neueBlaetter(fach);
   if (!B.length) return meldung('Fotografier zuerst ein paar Blätter in den Ordner.', { text: 'Ordner', tu: () => geh(`fach=${fach}&ordner`) });
   if (!hatSchluessel()) return meldung('Trag zuerst deinen Gemini-Schlüssel ein.', { text: 'Einstellungen', tu: () => aktionen.einstellungen() });
-  if (sucht) return;
-  const sag = t => { sucht = t; if ($('.vorseite')) zeichne($('#seite'), liesWeg()); }, art = test ? 'Test' : 'Klausur';
-  sag('Deine Blätter werden gelesen …');
+  if (themenStand(fach, id)) return;
   const ort = location.hash;
   try {
-    // 1. Text aus den PDFs, auf dem Gerät
-    await liesOffene();
-    await ladeTexte(fach);
-    // 2. Gibt es ein Themenblatt? Die App sucht selbst und fragt kurz nach. Kostet keine Anfrage.
-    for (let v; !themenblattVon(fach) && (v = verdacht(fach));) { sag('Schau kurz auf die Frage …'); if (!await fragThemenblatt(fach, v)) return; }
-    const blatt = themenblattVon(fach), zeichen = () => themenAnfrage(fach, art, k?.datum, { blatt }).zeichen;
-    // 3. Nur wenn es gar keinen Text gibt, müssen erst die Bilder gelesen werden
-    if (!blatt && zeichen() < 200 && offeneBilder(fach)) {
-      sag('Gemini liest erst die Fotos …');
-      await liesBilder(fach);
-      for (let v; !themenblattVon(fach) && (v = verdacht(fach));) if (!await fragThemenblatt(fach, v)) return;
-    }
-    if (!themenblattVon(fach) && zeichen() < 60) {
-      const grund = B.map(e => finde(ordnerPfad(fach), 'eintraege', e.id)?.lesefehler).find(Boolean);
-      protokolliere('Themenliste', `Kein Text im Ordner (${mehrzahl(B.length, 'Blatt', 'Blätter')}), keine Anfrage abgeschickt`);
-      throw new Error(grund ? `Die Blätter sind nicht gelesen: ${grund}` : 'Aus deinen Blättern kam kein Text. Schau im Ordner nach, was dort steht.');
-    }
-    // 4. Eine Anfrage für alles zusammen, mit dem stärksten Modell
-    const r = await erstelleThemen(fach, art, k?.datum, sag);
-    if (location.hash !== ort) return;
-    if (!r.themen.length) { protokolliere('Themenliste', 'Gemini hat keine Themen genannt'); throw new Error('Gemini hat in deinen Blättern keine Themen gefunden. Nenn sie selbst oder versuch es noch einmal.'); }
-    const offen = offeneBilder(fach), kaputt = neueBlaetter(fach).filter(e => e.lesefehler).length;
-    const alt = lage().themen;
-    oeffneListe(r.themen, { vielleicht: r.vielleicht, blatt: r.blatt, bisher: ohnePlatz([...alt, ...(vorbereitung(fach, lage().id)?.frueher ?? [])], r.themen), ersetzt: alt.length > 0, sichere: t => sichere(t, r.blatt ? merkeBlatt(fach) : {}),
-      hinweis: [alt.length > 0 && `Ersetzt deine alte Liste (${mehrzahl(alt.length, 'Thema', 'Themen')}) erst, wenn du auf „Sichern“ tippst.`, ...r.hinweis, offen && `${mehrzahl(offen, 'Bildseite ist', 'Bildseiten sind')} noch nicht gelesen.`, kaputt && `${mehrzahl(kaputt, 'Blatt ließ', 'Blätter ließen')} sich nicht lesen.`].filter(Boolean) });
-  } catch (e) { meldung(e.message, null, 8000); } finally { sag(''); }
+    if (!await holeThemen({ fach, id, test }, v => fragThemenblatt(fach, v))) return;
+    if (location.hash === ort) aktionen.entwurfAuf(); else meldung('Deine Themenliste ist fertig.', { text: 'Ansehen', tu: () => geh(ort.slice(1)) }, 12000);
+  } catch (e) { meldung(e.message, null, 8000); }
 };
+/** Die fertige, noch nicht gesicherte Liste. Sie bleibt liegen, bis sie gesichert oder verworfen ist. */
+aktionen.entwurfAuf = () => {
+  const { fach, id, themen: alt } = lage(), r = entwurf(fach, id);
+  if (!r) return;
+  const offen = offeneBilder(fach), kaputt = neueBlaetter(fach).filter(e => e.lesefehler).length;
+  oeffneListe(r.themen, { vielleicht: r.vielleicht, blatt: r.blatt, bisher: ohnePlatz([...alt, ...(vorbereitung(fach, id)?.frueher ?? [])], r.themen), ersetzt: true, sichere: t => { setzeEntwurf(fach, id, null); sichere(t, r.blatt ? merkeBlatt(fach) : {}); },
+    hinweis: [alt.length > 0 && `Ersetzt deine alte Liste (${mehrzahl(alt.length, 'Thema', 'Themen')}) erst, wenn du auf „Sichern“ tippst.`, ...r.hinweis, offen && `${mehrzahl(offen, 'Bildseite ist', 'Bildseiten sind')} noch nicht gelesen.`, kaputt && `${mehrzahl(kaputt, 'Blatt ließ', 'Blätter ließen')} sich nicht lesen.`].filter(Boolean) });
+};
+aktionen.entwurfWeg = () => { const { fach, id } = lage(), r = entwurf(fach, id); setzeEntwurf(fach, id, null); meldung('Neue Liste verworfen', { text: 'Rückgängig', tu: () => setzeEntwurf(fach, id, r) }); };
 aktionen.themaQuelle = el => { const t = lage().themen.find(t => t.titel === el.dataset.thema), q = t?.quellen?.[el.dataset.quelle]; if (q) zeigeQuelle(lage().fach, q); };
 aktionen.terminForm = () => {
   const { w, k, fach, test } = lage(), f = holeFach(fach), vorher = kennung(w), T = themenMitStand(fach, vorher);
