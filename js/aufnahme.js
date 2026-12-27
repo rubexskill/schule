@@ -31,7 +31,7 @@ export async function aufnahme(fach) {
   let fertig = false;
   const b = blatt({ titel: 'Aufnahme', abbruch: true, beimZu: () => { if (!fertig) stopp.abort(); }, inhalt: html`<div class="rechnet"><i></i><p class="hinweis">Der Lehrer hört sich die Aufnahme an …</p><p class="hinweis">Nimm im Unterricht nur auf, wenn deine Lehrkraft einverstanden ist.</p></div>` });
   try {
-    const heute = tag(), a = await frage([await teil(new Blob([await d.arrayBuffer()], { type: typ })), `Fach: ${holeFach(fach).name}. Heute ist ${langesDatum(new Date())} (${heute}). Aufgenommen ${d.lastModified ? `am ${tag(new Date(d.lastModified))}` : 'vor Kurzem'}.`], { art: 'blatt', denken: 'medium', schema: AUSWERTUNG.schema, system: AUSWERTUNG.system, signal: stopp.signal });
+    const heute = tag(), a = await frage([await teil(new Blob([await d.arrayBuffer()], { type: typ })), `Fach: ${holeFach(fach).name}. Heute ist ${langesDatum(new Date())} (${heute}). Aufgenommen ${d.lastModified ? `am ${tag(new Date(d.lastModified))}` : 'vor Kurzem'}.`], { art: 'viel', wofuer: 'Aufnahme auswerten', denken: 'medium', schema: AUSWERTUNG.schema, system: AUSWERTUNG.system, signal: stopp.signal });
     if (stopp.signal.aborted) return;
     fertig = true;
     b.zu();

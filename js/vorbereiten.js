@@ -9,11 +9,13 @@ import { frage, hatSchluessel } from './gemini.js';
 import { seitenkopf } from './fach.js';
 import { aktionen } from './akt.js';
 import { blatt, menue, meldung } from './blatt.js';
+import { protokolliere } from './protokoll.js';
 import { klausurForm } from './formulare.js';
 import { hoereZu, kannSprache } from './sprache.js';
 import { kurzesDatum, kurzZeit, tageBis } from './zeit.js';
 import { geh, liesWeg } from './weg.js';
-import { liesOffene } from './lesen.js';
+import { liesOffene, liesBilder, offeneBilder, bildSeiten, beiLesen, leseStand, liest } from './lesen.js';
+import { ladeTexte } from './texte.js';
 
 export const dateien = (p, w) => [SCHULE, PLAN, POOL, ordnerPfad(w.fach)].includes(p);
 export const betritt = w => { rueckeVor(w.fach); liesOffene(); };
@@ -23,6 +25,10 @@ const kennung = w => (klausur(w.klausur) ? w.klausur : w.art === 'test' ? 'frei-
 const lage = () => { const w = liesWeg(), id = kennung(w), k = klausur(id); return { w, id, k, fach: w.fach, test: w.art === 'test', themen: themenMitStand(w.fach, id) }; };
 const neueBlaetter = fach => eintraege(fach, { seit: letzteArbeit(fach) });
 
+/** Text am Knopf „Aus dem Ordner“, während die Themenliste entsteht. Überlebt das Neuzeichnen. */
+let sucht = '';
+beiLesen(() => { const el = $('#seite'); if (sucht && $('.vorseite', el)) zeichne(el, liesWeg()); });
+
 export function zeichne(el, w) {
   const f = holeFach(w.fach), { id, k, test, themen } = lage(), name = test ? 'Test' : 'Arbeit';
   const andere = kommende(f.id).filter(x => (x.art === 'test') === test && !istVokabelTest(x) && x.id !== id), stand = k ? lernstand(k) : themen.length ? Math.round(themen.reduce((n, t) => n + (t.stand ?? 0), 0) / themen.length) : 0;
@@ -31,8 +37,8 @@ export function zeichne(el, w) {
       <button class="neben gross" data-akt="terminForm">${k ? 'Ändern' : 'Eintragen'}</button></div>
       ${themen.length ? html`<div class="vstand"><span class="balken"><i style="width:${stand}%"></i></span><b class="ziffern">${stand} %</b></div>` : ''}
       ${andere.length ? html`<div class="chips">${andere.slice(0, 3).map(a => html`<button class="chipknopf" data-akt="wechsleArbeit" data-weg="fach=${f.id}&${test ? 'test' : 'arbeit'}=${encodeURIComponent(a.id)}">${artName(a)} ${inTagen(a.datum)}</button>`)}</div>` : ''}</section>`;
-  const wahl = (akt, icon, titel, unter) => html`<button class="grossknopf tipp" data-akt="${akt}"><span class="fzeichen">${icon}</span><span><b>${titel}</b><small>${unter}</small></span></button>`;
-  const ordner = wahl('themenOrdner', ICON.ordner, 'Aus dem Ordner', B.length ? `${mehrzahl(B.length, 'Blatt', 'Blätter')}${letzteArbeit(f.id) ? ' seit der letzten Arbeit' : ''}` : 'Seit der letzten Arbeit ist noch nichts drin'), selbst = wahl('themenSelbst', ICON.mikro, 'Themen selbst nennen', 'Tippen oder sprechen');
+  const wahl = (akt, icon, titel, unter) => html`<button class="grossknopf tipp ${akt === 'themenOrdner' && sucht ? 'laedt' : ''}" data-akt="${akt}"><span class="fzeichen">${icon}</span><span><b>${titel}</b><small>${unter}</small></span></button>`;
+  const ordner = wahl('themenOrdner', ICON.ordner, 'Aus dem Ordner', sucht ? (liest() && /Blätter werden/.test(sucht) && B.map(leseStand).find(s => s.art === 'laeuft' && /Seite/.test(s.text))?.text) || sucht : B.length ? `${mehrzahl(B.length, 'Blatt', 'Blätter')}${letzteArbeit(f.id) ? ' seit der letzten Arbeit' : ''}` : 'Seit der letzten Arbeit ist noch nichts drin'), selbst = wahl('themenSelbst', ICON.mikro, 'Themen selbst nennen', 'Tippen oder sprechen');
   zeige(el, html`<div class="fachseite vorseite" style="--f:${f.farbe}">${seitenkopf(`${name} vorbereiten`, f.name)}${kopf}
     ${!themen.length ? html`<h2 class="ab">Was kommt dran?</h2><div class="grosse zwei">${test ? [selbst, ordner] : [ordner, selbst]}</div>` : html`
       <button class="knopf blau los" data-akt="stunde" data-thema="${weiter.titel}" data-modus="${naechster(weiter)}">${ICON.hut}<span class="eine">${SCHRITT[naechster(weiter)]}: ${weiter.titel}</span></button>
@@ -92,7 +98,7 @@ function themenBlatt(start, hinweis = '') {
       $('[data-mikro]', b.el)?.classList.remove('rot');
       if (!text) { zeig(''); return meldung(fehler ? 'Sprechen geht hier nicht. Benutz das Mikrofon auf der Tastatur.' : 'Nichts verstanden.'); }
       let t = zerlege(text);
-      if (hatSchluessel() && navigator.onLine) try { zeig('Wird sortiert …'); const a = await frage([`Fach: ${holeFach(lage().fach).name}\n„${text}“`], { art: 'schnell', schema: GESPROCHEN.schema, system: GESPROCHEN.system }); if (a.themen?.length) t = a.themen.map(String); } catch { /* dann eben selbst zerlegt */ }
+      if (hatSchluessel() && navigator.onLine) try { zeig('Wird sortiert …'); const a = await frage([`Fach: ${holeFach(lage().fach).name}\n„${text}“`], { art: 'viel', wofuer: 'Themen sortieren', schema: GESPROCHEN.schema, system: GESPROCHEN.system }); if (a.themen?.length) t = a.themen.map(String); } catch { /* dann eben selbst zerlegt */ }
       if (b.el.isConnected) nimm(t);
     } });
   }
@@ -100,21 +106,45 @@ function themenBlatt(start, hinweis = '') {
 
 aktionen.themenAendern = () => themenBlatt(lage().themen.map(t => t.titel));
 aktionen.themenSelbst = () => themenBlatt([]);
-aktionen.themenOrdner = async el => {
+aktionen.themenOrdner = async () => {
   const { fach, k, test } = lage(), B = neueBlaetter(fach);
   if (!B.length) return meldung('Fotografier zuerst ein paar Blätter in den Ordner.', { text: 'Ordner', tu: () => geh(`fach=${fach}&ordner`) });
   if (!hatSchluessel()) return meldung('Trag zuerst deinen Gemini-Schlüssel ein.', { text: 'Einstellungen', tu: () => aktionen.einstellungen() });
-  if (el.classList.contains('laedt')) return;
-  el.classList.add('laedt');
-  $('small', el).textContent = 'Der Lehrer liest deinen Ordner …';
+  if (sucht) return;
+  const sag = t => { sucht = t; if ($('.vorseite')) zeichne($('#seite'), liesWeg()); };
+  sag('Deine Blätter werden gelesen …');
   const ort = location.hash;
   try {
-    const a = await frage([themenAnfrage(fach, test ? 'Test' : 'Klausur', k?.datum)], { art: 'klug', denken: 'medium', schema: THEMENLISTE.schema, system: THEMENLISTE.system });
+    // 1. Text aus den PDFs, auf dem Gerät
+    await liesOffene();
+    await ladeTexte(fach);
+    let q = themenAnfrage(fach, test ? 'Test' : 'Klausur', k?.datum);
+    // 2. Nur wenn es gar keinen Text gibt, müssen erst die Bilder gelesen werden
+    if (q.zeichen < 200 && offeneBilder(fach)) {
+      sag('Gemini liest erst die Fotos …');
+      await liesBilder(fach);
+      q = themenAnfrage(fach, test ? 'Test' : 'Klausur', k?.datum);
+    }
+    if (q.zeichen < 60) {
+      const grund = B.find(e => e.lesefehler)?.lesefehler;
+      protokolliere('Themenliste', `Kein Text im Ordner (${mehrzahl(B.length, 'Blatt', 'Blätter')}), keine Anfrage abgeschickt`);
+      throw new Error(grund ? `Die Blätter sind nicht gelesen: ${grund}` : 'Aus deinen Blättern kam kein Text. Schau im Ordner nach, was dort steht.');
+    }
+    // 3. Eine Anfrage für den ganzen Ordner
+    sag('Gemini sucht die Themen, eine Anfrage …');
+    const a = await frage([q.text], { art: 'viel', wofuer: 'Themenliste', denken: 'medium', schema: THEMENLISTE.schema, system: THEMENLISTE.system });
+    // Nebenbei bekommt jedes Blatt Titel, Themen und Kurzfassung, ohne eigene Anfrage. Was schon da ist, bleibt.
+    for (const x of Array.isArray(a.blaetter) ? a.blaetter : []) {
+      const e = q.blaetter[Number(x?.nr) - 1];
+      if (!e?.text || e.themen?.length) continue;
+      const T = (Array.isArray(x.themen) ? x.themen : []).map(t => String(t).trim()).filter(Boolean).slice(0, 6);
+      aendere(ordnerPfad(fach), 'eintraege', e.id, { themen: T, ...(!e.titel && x.titel && { titel: String(x.titel).slice(0, 80) }), ...(x.kurz && { inhalt: String(x.kurz).slice(0, 1600) }) });
+    }
     if (location.hash !== ort) return;
-    const t = (a.themen ?? []).map(x => String(x).trim()).filter(Boolean), offen = B.filter(e => e.ungelesen).length;
-    if (!t.length) throw new Error('Im Ordner steht noch zu wenig für eine Themenliste.');
-    themenBlatt(t, [`Vorschlag aus ${mehrzahl(B.length, 'Blatt', 'Blättern')}. Tipp den Haken weg, wenn etwas nicht drankommt.`, offen && `${mehrzahl(offen, 'Blatt ist', 'Blätter sind')} noch nicht gelesen.`, a.ausgelassen].filter(Boolean).join(' '));
-  } catch (e) { meldung(e.message, null, 5000); } finally { if (el.isConnected) { el.classList.remove('laedt'); zeichne($('#seite'), liesWeg()); } }
+    const t = (Array.isArray(a.themen) ? a.themen : []).map(x => String(x).trim()).filter(Boolean), offen = B.reduce((n, e) => n + bildSeiten(e).length, 0), kaputt = B.filter(e => e.lesefehler).length;
+    if (!t.length) { protokolliere('Themenliste', 'Gemini hat keine Themen genannt'); throw new Error('Gemini hat in deinen Blättern keine Themen gefunden. Nenn sie selbst oder versuch es noch einmal.'); }
+    themenBlatt(t, [`Vorschlag aus ${mehrzahl(B.length, 'Blatt', 'Blättern')}. Tipp den Haken weg, wenn etwas nicht drankommt.`, offen && `${mehrzahl(offen, 'Bildseite ist', 'Bildseiten sind')} noch nicht gelesen.`, kaputt && `${mehrzahl(kaputt, 'Blatt ließ', 'Blätter ließen')} sich nicht lesen.`, a.ausgelassen].filter(Boolean).join(' '));
+  } catch (e) { meldung(e.message, null, 8000); } finally { sag(''); }
 };
 aktionen.terminForm = () => {
   const { w, k, fach, test } = lage(), f = holeFach(fach), vorher = kennung(w), T = themenMitStand(fach, vorher);

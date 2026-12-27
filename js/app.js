@@ -9,6 +9,7 @@ import { istOffen, meldung } from './blatt.js';
 import { liesWeg, geh, zurueck } from './weg.js';
 import { aktionen } from './akt.js';
 import { VERSION } from './version.js';
+import { abgebrochen, unerwartet } from './protokoll.js';
 import './einstellungen.js';
 import * as start from './start.js';
 import * as fach from './fach.js';
@@ -22,9 +23,11 @@ const SPAETER = {
   tafel: () => import('./tafel.js'),
 };
 
+addEventListener('error', e => { if (e.error) unerwartet(e); });
+addEventListener('unhandledrejection', unerwartet);
 let jetzt = null, seite = null, nr = 0;
 const el = $('#seite'), app = $('#app');
-const zeichne = () => { try { seite?.zeichne(el, jetzt); } catch (e) { console.error('Seite', jetzt, e); } };
+const zeichne = () => { try { seite?.zeichne(el, jetzt); } catch (e) { console.error('Seite', jetzt, e); unerwartet(e); } };
 
 async function wechsle() {
   const w = liesWeg(), n = ++nr, vorher = jetzt;
@@ -55,6 +58,8 @@ aktionen.zurueck = zurueck;
 aktionen.geh = e => geh(e.dataset.weg);
 
 await lade();
+const abstuerze = abgebrochen();
+if (abstuerze.some(([k]) => k.startsWith('lesen:'))) (await import('./lesen.js')).nachAbsturz(abstuerze);
 zeichneFuss();
 beiAenderung(pfad => {
   if (jetzt?.fehlt && !liesWeg().fehlt) return void wechsle();      // Link vom Dashboard, Daten kamen erst jetzt an

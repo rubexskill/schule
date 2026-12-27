@@ -6,7 +6,8 @@ import { zustand, beiZustand, gleicheAlles, pruefeSchluessel, fehlerText } from 
 import { wannWar, uhr } from './zeit.js';
 import { aktionen } from './akt.js';
 import { blatt, meldung } from './blatt.js';
-import { liveHeute } from './zaehler.js';
+import { liveHeute, anfragenHeute } from './zaehler.js';
+import { protokoll, leereProtokoll } from './protokoll.js';
 import { FAECHER, sichtbar, zeigeFach } from './faecher.js';
 import { VERSION } from './version.js';
 import { masseText } from './hoehe.js';
@@ -22,10 +23,11 @@ let offen = null;
 beiZustand(() => offen?.sanft());
 aktionen.einstellungen = () => {
   if (offen) return;
+  let stunden = 0;
   offen = blatt({
     titel: 'Einstellungen', dateien: [ANSICHT], beimZu: () => { offen = null; },
     inhalt: () => {
-      const da = !!schluessel(), g = !!geraet.hole('gemini'), geteilt = da && !geraet.hole('token'), A = hole(ANSICHT).ansicht, L = liveHeute();
+      const da = !!schluessel(), g = !!geraet.hole('gemini'), geteilt = da && !geraet.hole('token'), A = hole(ANSICHT).ansicht, L = liveHeute(), N = anfragenHeute(), P = protokoll();
       return html`<h3>Verbindung zur Zentrale</h3>
         ${da ? html`<div class="gruppe"><div class="gzl"><span class="links">Verbunden<small>${stand()}${geteilt ? ' · Schlüssel vom Dashboard' : ''}</small></span></div>
             <button class="gzl" data-jetzt><span class="links blautext">Jetzt abgleichen</span></button>
@@ -38,6 +40,8 @@ aktionen.einstellungen = () => {
         <h3>KI-Lehrer (Gemini)</h3>
         ${g ? html`<div class="gruppe"><div class="gzl"><span class="links">Schlüssel eingetragen<small>${hinweisGemini()}</small></span></div>
             ${geraet.hole('ohneLive') ? '' : html`<div class="gzl" data-live><span class="links">Live heute<small>${zahl(L.verbindungen, 'Verbindung', 'Verbindungen')}, ${zahl(L.antworten, 'Antwort', 'Antworten')} · neu ab ${uhr(new Date(L.neuAb))}</small></span><span class="rechts">noch ${L.rest} von ${L.von}</span></div>`}
+            <div class="gzl" data-normal><span class="links">Andere Anfragen heute<small>${N.modelle.length ? N.modelle.map(m => `${m.name}: ${m.n}, noch etwa ${m.rest}`).join(' · ') : 'Lesen, Themenliste, Auswertung'}</small></span><span class="rechts">${N.summe}</span></div>
+            ${stunden ? html`<button class="gzl" data-auswerten><span class="links blautext">${zahl(stunden, 'Stunde', 'Stunden')} noch auswerten<small>Eine Anfrage pro Stunde</small></span></button>` : ''}
             <button class="gzl" data-gtest><span class="links blautext">Verbindung testen</span></button>
             <button class="gzl" data-graus><span class="links rottext">Gemini-Schlüssel entfernen</span></button></div>`
         : html`<form data-gemini class="schluesselform"><p class="hinweis">1. Tipp auf „Schlüssel holen“ und melde dich mit deinem Google-Konto an.<br>2. Tipp auf „Create API key“ und kopier den Schlüssel.<br>3. Hier einfügen. Kein Abrechnungskonto verknüpfen, dann bleibt es kostenlos.</p>
@@ -51,10 +55,12 @@ aktionen.einstellungen = () => {
           <label class="gzl"><span class="links">Live-Gespräch<small>Aus: Du sprichst, nach einer kurzen Pause antwortet der Lehrer</small></span><input class="schalter" type="checkbox" role="switch" name="live" ${geraet.hole('ohneLive') ? '' : 'checked'}></label></div>
         <h3>Vokabeln</h3><div class="feld"><span>Neue pro Tag</span><div class="auswahl" data-ansicht="vokabelnNeu">${[5, 10, 15, 20].map(n => html`<button type="button" data-wert="${n}" aria-pressed="${(A.vokabelnNeu ?? 10) === n ? 'true' : 'false'}">${n}</button>`)}</div></div>
         <h3>Fächer</h3><div class="gruppe">${FAECHER.map(f => html`<label class="gzl"><i class="punkt" style="background:${f.farbe}"></i><span class="links">${f.name}</span><input class="schalter" type="checkbox" role="switch" data-fach="${f.id}" ${sichtbar(f) ? 'checked' : ''}></label>`)}</div>
+        <h3>Hilfe</h3><div class="gruppe"><button class="gzl" data-protokoll><span class="links">Fehlerprotokoll<small>${P.length ? `Zuletzt ${wannWar(new Date(P[0].zeit)) === 'heute' ? uhr(new Date(P[0].zeit)) : wannWar(new Date(P[0].zeit))}: ${P[0].wo}` : 'Keine Fehler'}</small></span><span class="rechts">${P.length || ''}</span></button></div>
         <p class="hinweis mittig">Schule · Version ${VERSION}<br><small>${masseText()}</small></p>`;
     },
   });
   const b = offen;
+  import('./auswerten.js').then(m => m.offeneStunden()).then(l => { if (l.length && b.el.isConnected) { stunden = l.length; b.sanft(); } }).catch(() => {});
   b.el.addEventListener('click', async e => {
     const w = e.target.closest('[data-wert]');
     if (w) {
@@ -62,6 +68,8 @@ aktionen.einstellungen = () => {
       if (box.dataset.geraet) geraet.setze(box.dataset.geraet, w.dataset.wert); else setze(ANSICHT, 'ansicht', { ...hole(ANSICHT).ansicht, [box.dataset.ansicht]: Number(w.dataset.wert) });
       return b.neu();
     }
+    if (e.target.closest('[data-protokoll]')) return zeigeProtokoll();
+    if (e.target.closest('[data-auswerten]')) { b.zu(); return void import('./auswerten.js').then(m => m.holeNach({ jetzt: true })); }
     if (e.target.closest('[data-jetzt]')) gleicheAlles();
     if (e.target.closest('[data-raus]')) { geraet.setze('token', null); geraet.setze('ohneDashboard', true); gleicheAlles(); b.neu(); meldung('Schlüssel entfernt. Deine Daten bleiben auf dem Gerät.'); }
     if (e.target.closest('[data-graus]')) { geraet.setze('gemini', null); b.neu(); meldung('Gemini-Schlüssel entfernt'); }
@@ -104,6 +112,21 @@ aktionen.einstellungen = () => {
     knopf.disabled = false;
   });
 };
+/** Zum Zeigen oder Kopieren. Schlüssel und Inhalte stehen nie drin (protokoll.js). */
+function zeigeProtokoll() {
+  const wann = e => new Date(e.zeit).toLocaleString('de-DE', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }), mal = e => (e.mal > 1 ? ` (${e.mal}-mal)` : '');
+  const b = blatt({
+    titel: 'Fehlerprotokoll', art: 'breit',
+    inhalt: () => { const P = protokoll(); return html`${P.length ? html`<button class="knopf blau" data-kopie>Kopieren</button><div class="gruppe">${P.map(e => html`<div class="gzl"><span class="links"><small>${wann(e)} · ${e.wo}${mal(e)}</small>${e.grund}</span></div>`)}</div><button class="knopf zweit" data-leer>Leeren</button>` : html`<p class="leer"><b>Keine Fehler</b>Wenn etwas nicht klappt, steht hier der Grund.</p>`}<p class="hinweis">Die letzten 20 Fehler, nur auf diesem Gerät. Schlüssel und Inhalte stehen nicht drin.</p>`; },
+  });
+  b.el.addEventListener('click', async e => {
+    if (e.target.closest('[data-leer]')) { leereProtokoll(); b.neu(); offen?.neu(); }
+    if (e.target.closest('[data-kopie]')) {
+      const N = anfragenHeute(), L = liveHeute(), text = [`Schule Version ${VERSION} · ${masseText()}`, `Heute: Live ${L.verbindungen}, andere ${N.modelle.map(m => `${m.modell} ${m.n}`).join(', ') || 0}`, ...protokoll().map(e => `${wann(e)} · ${e.wo}${mal(e)}: ${e.grund}`)].join('\n');
+      try { await navigator.clipboard.writeText(text); meldung('Kopiert ✓'); } catch { meldung('Kopieren geht hier nicht. Mach ein Bildschirmfoto.'); }
+    }
+  });
+}
 const hinweisGemini = () => {
   const s = Object.entries(geraet.hole('sperren', {})).filter(([, t]) => t > Date.now());
   return s.length ? `Limit bei ${s.length === 1 ? 'einem Modell' : `${s.length} Modellen`}, wieder ab ${uhr(new Date(Math.min(...s.map(x => x[1]))))}` : 'Kostenlose Stufe';

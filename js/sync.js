@@ -5,13 +5,15 @@ import { mische, gleich } from './mischen.js';
 import { frage, inBase64, schluessel, zentrale, zweig } from './github.js';
 import { alsBase64 } from './hilfe.js';
 import { FAECHER } from './faecher.js';
-import { setzeBaum, offeneDateien, fertigDatei } from './dateien.js';
+import { setzeBaum, offeneDateien, offeneDatei, fertigDatei, nacheinander } from './dateien.js';
+import { protokolliere } from './protokoll.js';
 
 /** art: 'aus' | 'laeuft' | 'gut' | 'fehler' | 'offline' */
 export let zustand = { art: schluessel() ? 'laeuft' : 'aus', text: '', zeit: geraet.hole('syncZeit') };
 const hoerer = new Set();
 export const beiZustand = f => hoerer.add(f);
 const melde = (art, text = '') => {
+  if (art === 'fehler' && text !== zustand.text) protokolliere('Abgleich mit der Zentrale', text);
   zustand = { art, text, zeit: art === 'gut' ? new Date().toISOString() : zustand.zeit };
   if (art === 'gut') geraet.setze('syncZeit', zustand.zeit);
   hoerer.forEach(f => f(zustand));
@@ -97,7 +99,7 @@ export function gleicheAlles() {
     try {
       await liesBaum();
       // Erst die Dateien, dann die Verzeichnisse: So zeigt ein Verzeichnis nie auf etwas, das noch fehlt.
-      for (const [p, d] of await offeneDateien()) await sammle(() => ladeHoch(p, d));
+      for (const p of await offeneDateien()) await sammle(() => nacheinander(async () => { const d = await offeneDatei(p); if (d) await ladeHoch(p, d); }));
       const offeneT = await offeneTafeln();
       for (const p of new Set([...FESTE, ...bekannt().filter(p => !istTafel(p)), ...offeneT])) await sammle(() => gleicheAb(p));
       if (fehler.length) melde('fehler', fehlerText(fehler[0])); else melde('gut');

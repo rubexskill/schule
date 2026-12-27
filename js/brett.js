@@ -190,17 +190,26 @@ export function erstelleBrett(el, h = {}) {
       }
       d.el.style.transform = `translate(0,${topVon(i)}px)`;
       d.el.style.background = GRUND[s.grund === 'dunkel' ? 'dunkel' : 'hell'];
-      if (s.bild && !bilder.has(s.bild) && h.holeBild) {
-        bilder.set(s.bild, {});
-        h.holeBild(s.bild).then(b => { bilder.set(s.bild, b); const j = seiten.findIndex(x => x.bild === s.bild); if (j >= 0) maleTeil(j); h.beiAenderung?.('bild'); }, () => bilder.delete(s.bild));
-      }
     });
     knopfNeu.style.transform = `translate(0,${topVon(seiten.length)}px)`;
+  }
+  /** Hintergrundbilder (Foto, PDF-Seite) nur für die Nähe laden und wieder hergeben. Ein ganzes PDF auf einmal wäre fürs iPad zu viel. */
+  function ladeBilder(a, b) {
+    if (!h.holeBild) return;
+    const nah = new Set();
+    for (let i = Math.max(0, a - 1); i <= Math.min(seiten.length - 1, b + 1); i++) if (seiten[i].bild) nah.add(seiten[i].bild);
+    for (const p of bilder.keys()) if (!nah.has(p)) bilder.delete(p);
+    for (const p of nah) if (!bilder.has(p)) {
+      const platz = {};
+      bilder.set(p, platz);
+      h.holeBild(p).then(x => { if (bilder.get(p) !== platz) return; bilder.set(p, x); seiten.forEach((s, j) => { if (s.bild === p) maleTeil(j); }); h.beiAenderung?.('bild'); }, () => { if (bilder.get(p) === platz) setTimeout(() => { if (bilder.get(p) === platz) bilder.delete(p); }, 4000); });
+    }
   }
   function gibFrei(d) { if (d.c) { d.c.remove(); vorrat.push(d.c); d.c = d.g = null; while (vorrat.length > 2) vorrat.shift().width = 0; } }
   function pflege(rand) {
     const [a, b] = sichtbar(rand), [ka, kb] = sichtbar(1), W = Math.min(2800, Math.round(BREITE * kante)), H = Math.ceil(HOEHE * W / BREITE);
     seiten.forEach((s, i) => { if (i < ka || i > kb) gibFrei(divs.get(s.id)); });
+    ladeBilder(ka, kb);
     for (let i = a; i <= b; i++) {
       const d = divs.get(seiten[i].id);
       if (d.c && d.c.width === W) continue;

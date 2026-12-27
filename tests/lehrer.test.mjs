@@ -139,7 +139,7 @@ test('Live-Limit: geht ohne Live weiter, ist auch das voll, kommt eine klare Mel
   voll = true;
   await s.evaluate(() => import('./js/tafel.js').then(m => { const t = m.T.stunde; if (!t.laeuft) t.frageErsatz(null, 'x'); }));
   await s.waitForSelector('.lehrerknopf');
-  await s.waitForSelector('text=/kommt später von selbst|geht es weiter/');
+  await s.waitForSelector('text=/später einmal nachgeholt|geht es weiter/');
   await s.evaluate(() => Promise.all([import('./js/gemini.js')]).then(([g]) => g.sperre('gemini-live-1', g.tagesende())));
   assert.equal(await rest(), 0);
   // Gesichert für später, und beim nächsten Öffnen nachgeholt

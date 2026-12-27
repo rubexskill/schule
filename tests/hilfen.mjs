@@ -110,6 +110,19 @@ export async function seite(browser, url, { groesse = [1180, 820], dichte = 1, z
   return s;
 }
 
+/** Wartet, bis f im Browser wahr liefert. waitForFunction wartet nicht auf Promises, ein import() darin wäre sofort „wahr“. */
+export async function bis(s, f, arg, ms = 10e3) {
+  const ende = Date.now() + ms;
+  while (!await s.evaluate(f, arg)) { if (Date.now() > ende) throw new Error('Nicht eingetreten: ' + f); await s.waitForTimeout(50); }
+}
+/** Antwort auf „Bildseiten lesen“: jede verlangte Seite kommt zurück. */
+export function gelesen(daten, mehr = {}) {
+  const B = new Map();
+  for (const t of daten.contents.at(-1).parts) { const m = /^Blatt (\d+), Seite (\d+):$/.exec(t.text ?? ''); if (m) B.set(Number(m[1]), [...(B.get(Number(m[1])) ?? []), Number(m[2])]); }
+  return { blaetter: [...B].map(([nr, S]) => ({ nr, titel: 'Erkanntes Blatt', art: 'heft', themen: ['Eins'], seiten: S.map(seite => ({ seite, text: `Erfundener Text der Bildseite ${seite}.`, lesbar: true })), ...mehr })) };
+}
+export const istBilder = d => /Es folgen \d+ Seite/.test(d?.contents?.at(-1).parts[0]?.text ?? '');
+
 /** Echter Apple-Pencil-Ersatz (Zeiger „pen“ mit Druck) und mehrere Finger. */
 export async function zeiger(s) {
   const c = await s.context().newCDPSession(s), warte = ms => s.waitForTimeout(ms);

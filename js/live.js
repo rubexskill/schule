@@ -3,6 +3,7 @@ import { alsBase64, vonBase64 } from './hilfe.js';
 import { KiFehler, LimitFehler, sperre, tagesende } from './gemini.js';
 import { geraet } from './speicher.js';
 import { zaehle, teileMit } from './zaehler.js';
+import { protokolliere } from './protokoll.js';
 
 const ADRESSE = 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent';
 const WARTEN = [400, 1500, 4000, 8000];
@@ -55,6 +56,7 @@ export class Leitung {
     if (this.zu) return;
     const g = grund(code, text);
     console.warn('Live getrennt', code, text);
+    protokolliere('Live-Gespräch', `Verbindung getrennt (${code}, ${{ limit: 'Limit', schluessel: 'Schlüssel abgelehnt', aufbau: 'Aufbau abgelehnt', netz: this.warBereit ? 'Netz oder Google' : 'kam nicht zustande' }[g]})${text ? `: ${text}` : ''}`);
     if (g === 'limit') {
       // Google sagt hier nicht, ob es das Minuten- oder Tageslimit ist: erst eine Minute warten, beim zweiten Mal bis zum Rücksetzen.
       const vor = geraet.hole('liveLimit', 0), bis = /per day|daily/i.test(text) || Date.now() - vor < 10 * 60e3 ? tagesende() : Date.now() + 65e3;

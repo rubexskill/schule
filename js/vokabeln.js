@@ -96,7 +96,7 @@ aktionen.vokFoto = async el => {
   try {
     const teile = [];
     for (const d of D.slice(0, 8)) teile.push(await teil(d.type === 'application/pdf' ? new Blob([await d.arrayBuffer()], { type: d.type }) : await verkleinere(d)));
-    const a = await frage([...teile, 'Lies die Vokabelliste aus.'], { art: 'blatt', schema: LISTE.schema, system: LISTE.system });
+    const a = await frage([...teile, 'Lies die Vokabelliste aus.'], { art: 'viel', wofuer: 'Vokabelliste lesen', schema: LISTE.schema, system: LISTE.system });
     if (weg) return;
     const paare = (a.paare ?? []).filter(p => p?.en && p?.de).map(p => ({ en: String(p.en), de: String(p.de) }));
     if (!paare.length) throw new Error('Da waren keine Wortpaare zu erkennen. Mach das Foto gerade und bei gutem Licht.');

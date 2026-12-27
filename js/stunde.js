@@ -9,6 +9,7 @@ import { alsBase64, neueId, klemme } from './hilfe.js';
 import { geraet, lager } from './speicher.js';
 import { ladeKatex } from './schrift.js';
 import { holeDatei } from './dateien.js';
+import { ladeTexte } from './texte.js';
 import { alsJpeg, bildVon } from './bilder.js';
 import { HOEHE } from './strich.js';
 
@@ -25,6 +26,7 @@ export class Stunde {
 
   async beginne() {
     this.setze('verbindet');
+    const texte = Promise.race([ladeTexte(this.ziel.fach), new Promise(ok => setTimeout(ok, 5000))]);
     // Die Vorlesestimme muss auf iOS einmal im Antippen geweckt werden.
     try { speechSynthesis.speak(new SpeechSynthesisUtterance('')); } catch { /* gibt es nicht */ }
     ladeKatex().catch(() => {});
@@ -35,6 +37,8 @@ export class Stunde {
     if (this.vorbei) return this.ton.zu();
     this.haltWach();
     this.takt = setInterval(() => this.tick(), 250);
+    await texte;             // damit der Lehrer die PDFs aus dem Ordner kennt
+    if (this.vorbei) return;
     if (geraet.hole('ohneLive')) return this.ohneLive();
     const bis = gesperrtBis(LIVE[0]);
     if (bis) return this.ohneLive(new LimitFehler(bis).message.replace('Das kostenlose Limit ist für den Moment aufgebraucht.', 'Live-Limit erreicht.'));
@@ -102,7 +106,7 @@ export class Stunde {
     try {
       const b = await this.macheBild();
       const a = await frage([...(wav ? [await teil(wav)] : []), await teil(b), text ?? 'Das Bild zeigt das Whiteboard jetzt. Antworte auf das, was er sagt.'], {
-        art: 'klug', denken: this.gruendlich ? 'medium' : 'low', schema: ANTWORT, verlauf: this.verlauf.slice(-16), signal: this.laeuft.signal,
+        art: 'klug', wofuer: 'Stunde ohne Live', denken: this.gruendlich ? 'medium' : 'low', schema: ANTWORT, verlauf: this.verlauf.slice(-16), signal: this.laeuft.signal,
         system: `${anweisung(this.ziel, { live: false })}\n\nANTWORT\nDu hörst seine Aufnahme und antwortest als JSON. „sprechen“ wird vorgelesen. Unter „tafel“ stehen deine Handgriffe am Whiteboard:\n${werkzeugText()}`,
       });
       if (this.vorbei) return;
@@ -235,7 +239,7 @@ export class Stunde {
   }
   async pruefe(was) {
     const b = await this.macheBild(1600), karte = this.karte;
-    const a = await frage([await teil(b), was || 'Prüf, was der Schüler gerechnet oder geschrieben hat.'], { art: 'klug', denken: 'high', schema: PRUEFUNG.schema, system: PRUEFUNG.system });
+    const a = await frage([await teil(b), was || 'Prüf, was der Schüler gerechnet oder geschrieben hat.'], { art: 'klug', wofuer: 'Lösung prüfen', denken: 'high', schema: PRUEFUNG.schema, system: PRUEFUNG.system });
     let n = 0;
     for (const f of (a.fehler ?? []).slice(0, 4)) { const box = zahlen(f.box_2d); if (box.length === 4 && !this.vorbei) { const { i, feld } = this.stelle(box, karte); this.letzte.push(this.schrift.markiere(i, feld, { text: String(f.hinweis ?? '') }).id); n++; } }
     return { ergebnis: a.ergebnis, stimmt: !!a.stimmt, fehler: (a.fehler ?? []).map(f => f.was), hinweis: n ? 'Die Fehler sind schon rot eingekringelt.' : '' };

@@ -11,7 +11,7 @@ import { blatt, meldung } from './blatt.js';
 const sitzungen = lager('sitzungen');
 async function rechne(s) {
   const { ziel } = s, k = klausur(ziel.klausur), v = vorbereitung(ziel.fach, ziel.klausur), themen = v?.themen.map(t => t.titel) ?? klausurThemen(k);
-  const a = await frage([`Fach: ${holeFach(ziel.fach).name}\n${themen.length ? `Themen der Arbeit: ${themen.join('; ')}\n` : ''}${ziel.thema ? `Thema der Stunde: ${ziel.thema}\n` : ''}\nGESPRÄCH (automatisch mitgeschrieben, kann Hörfehler enthalten)\n${s.text}`], { art: 'klug', denken: 'medium', schema: AUSWERTUNG.schema, system: AUSWERTUNG.system });
+  const a = await frage([`Fach: ${holeFach(ziel.fach).name}\n${themen.length ? `Themen der Arbeit: ${themen.join('; ')}\n` : ''}${ziel.thema ? `Thema der Stunde: ${ziel.thema}\n` : ''}\nGESPRÄCH (automatisch mitgeschrieben, kann Hörfehler enthalten)\n${s.text}`], { art: 'klug', wofuer: 'Stunde auswerten', denken: 'medium', schema: AUSWERTUNG.schema, system: AUSWERTUNG.system });
   return {
     kurz: String(a.kurz ?? ''), themen: (a.themen ?? []).filter(t => t?.titel).slice(0, 6).map(t => ({ titel: String(t.titel), stand: klemme(Math.round(Number(t.stand) || 0), 0, 100) })),
     aufgaben: (a.aufgaben ?? []).filter(t => t?.titel).slice(0, 3).map(t => ({ titel: String(t.titel), minuten: klemme(Number(t.minuten) || 20, 5, 90), thema: t.thema })),
@@ -21,9 +21,11 @@ async function rechne(s) {
 export async function werteAus(satz, { nebenbei = false } = {}) {
   let zu = false, fertig = null;
   const b = nebenbei ? null : blatt({ titel: 'Deine Stunde', abbruch: true, beimZu: () => { zu = true; }, rechts: html`<button class="fertigknopf" data-ok disabled>Übernehmen</button>`, inhalt: () => (fertig ? zeig(fertig, satz.ziel) : html`<div class="rechnet"><i></i><p class="hinweis">Der Lehrer fasst die Stunde zusammen …</p></div>`) });
+  const versuche = (satz.versuche ?? 0) + 1;
+  await sitzungen.setze(satz.id, { ...satz, versuche, zuletzt: Date.now() }).catch(() => {});     // vorher merken, falls die App dabei zugeht
   try { fertig = await rechne(satz); } catch (e) {
     b?.zu();
-    meldung(e instanceof LimitFehler ? `Limit erreicht. Die Auswertung kommt später von selbst.` : 'Die Auswertung wird später nachgeholt.', null, 4200);
+    meldung(versuche < 2 ? `${e instanceof LimitFehler ? 'Limit erreicht. ' : ''}Die Auswertung wird später einmal nachgeholt.` : `Auswertung hat nicht geklappt: ${e.message} In den Einstellungen kannst du sie noch einmal starten.`, null, versuche < 2 ? 4200 : 8000);
     return;
   }
   await sitzungen.weg(satz.id).catch(() => {});
@@ -50,12 +52,18 @@ function binde(b, a, ziel) {
     meldung([stand && `Lernstand ${stand[1]} %`, neu.length && `${neu.length} ${neu.length === 1 ? 'Aufgabe' : 'Aufgaben'} im Lern-Pool`].filter(Boolean).join(' · ') || 'Gesichert ✓');
   });
 }
-/** Liegen gebliebene Stunden nachholen (nach Limit, Absturz oder offline). */
-export async function holeNach() {
-  if (!geraet.hole('gemini') || !navigator.onLine) return;
+/** Stunden, die noch nicht ausgewertet sind */
+export async function offeneStunden() {
+  const aus = [];
   for (const id of await sitzungen.namen().catch(() => [])) {
     const s = await sitzungen.hole(id);
-    if (!s?.text || Date.now() - Date.parse(s.zeit) > 14 * 864e5) { await sitzungen.weg(id); continue; }
-    return werteAus(s, { nebenbei: true });
+    if (!s?.text || Date.now() - Date.parse(s.zeit) > 14 * 864e5) await sitzungen.weg(id); else aus.push(s);
   }
+  return aus;
+}
+/** Nach Limit, Absturz oder offline: genau einmal von selbst nachholen, frühestens nach 10 Minuten. Danach nur noch auf Knopfdruck (Einstellungen). */
+export async function holeNach({ jetzt = false } = {}) {
+  if (!geraet.hole('gemini') || !navigator.onLine) return;
+  const s = (await offeneStunden()).find(s => jetzt || (s.versuche ?? 0) < 2 && Date.now() - (s.zuletzt ?? 0) > 10 * 60e3);
+  if (s) return werteAus(s, { nebenbei: !jetzt });
 }

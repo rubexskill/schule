@@ -1,7 +1,7 @@
 // node --test tests/tafel.test.mjs   Whiteboard: Stift, Finger, Radierer, Lasso, Speichern, Tempo
 import { test as einzeln, describe, after, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { chromium, server, seite, FalschesGitHub, zeiger } from './hilfen.mjs';
+import { chromium, server, seite, FalschesGitHub, zeiger, bis } from './hilfen.mjs';
 import { dokumente, alsDateien } from './platzhalter.mjs';
 let b, S;
 before(async () => { b = await chromium.launch(); S = await server(); });
@@ -105,7 +105,7 @@ test('Bleibt gespeichert, kommt in die Zentrale, zwei Geräte überschreiben sic
   assert.equal(g.json('schule-daten/mathe/index.json').tafeln[0].hausaufgabe, 'h-1');
   // Zweites Gerät öffnet dieselbe Aufgabe und schreibt dazu, während auch hier weitergeschrieben wird
   const s2 = await seite(b, S.url, opt);
-  await s2.waitForFunction(() => import('./js/tafel.js').then(m => m.T?.brett.seiten[0]?.striche.length === 1));
+  await bis(s2, () => import('./js/tafel.js').then(m => m.T?.brett.seiten[0]?.striche.length === 1));
   await (await zeiger(s2)).stift(welle(500, 400));
   await z.stift(welle(200, 500));
   await s2.waitForTimeout(800); await s.waitForTimeout(800);

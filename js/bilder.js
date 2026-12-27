@@ -6,30 +6,60 @@ const fertig = new Map();
 export function bildVon(pfad) {
   if (!fertig.has(pfad)) {
     fertig.set(pfad, (async () => {
-      const [datei, seite] = pfad.split('#'), b = await holeDatei(datei);
-      return datei.endsWith('.pdf') ? pdfSeite(b, Number(seite) || 1, 1800) : createImageBitmap(b);
+      const [datei, seite] = pfad.split('#');
+      return datei.endsWith('.pdf') ? pdfSeite(datei, Number(seite) || 1, 1800) : createImageBitmap(await holeDatei(datei));
     })().catch(e => { fertig.delete(pfad); throw e; }));
-    if (fertig.size > 12) fertig.delete(fertig.keys().next().value);
+    if (fertig.size > 4) fertig.delete(fertig.keys().next().value);
   }
   return fertig.get(pfad);
 }
 
 let pdfP;
 export const pdfjs = () => pdfP ??= import('../vendor/pdf.min.mjs').then(m => { m.GlobalWorkerOptions.workerSrc = new URL('../vendor/pdf.worker.min.mjs', import.meta.url).href; return m; }).catch(e => { pdfP = null; throw e; });
-export async function pdfSeite(blob, nr, breite) {
-  const { getDocument } = await pdfjs(), d = await getDocument({ data: await blob.arrayBuffer(), isEvalSupported: false, wasmUrl: new URL('../vendor/wasm/', import.meta.url).href }).promise;
+/** Ein PDF bleibt nach dem Öffnen kurz offen: Große PDFs für jede Seite neu zu öffnen, kostet auf dem iPad zu viel Speicher. Es ist immer nur eins offen. */
+let offenes = null;
+const schliesse = o => { if (offenes === o) offenes = null; clearTimeout(o.uhr); o.p.then(d => d.loadingTask?.destroy?.(), () => {}); };
+export async function mitPdf(pfad, f) {
+  if (offenes?.pfad !== pfad) {
+    if (offenes && !offenes.nutzer) schliesse(offenes);
+    const o = offenes = { pfad, nutzer: 0, uhr: 0, p: (async () => {
+      const { getDocument } = await pdfjs(), data = await (await holeDatei(pfad)).arrayBuffer();
+      if (!data.byteLength) throw new Error('Die Datei ist leer.');
+      try { return await getDocument({ data, isEvalSupported: false, wasmUrl: new URL('../vendor/wasm/', import.meta.url).href }).promise; }
+      catch (e) { throw new Error(e.name === 'PasswordException' ? 'Das PDF ist mit einem Passwort geschützt.' : 'Das PDF ist beschädigt und lässt sich nicht öffnen.'); }
+    })() };
+    o.p.catch(() => { if (offenes === o) offenes = null; });
+  }
+  const o = offenes;
+  o.nutzer++; clearTimeout(o.uhr);
+  try { return await f(await o.p); }
+  finally { if (!--o.nutzer) { if (offenes === o) o.uhr = setTimeout(() => schliesse(o), 12e3); else schliesse(o); } }
+}
+export const pdfAnzahl = pfad => mitPdf(pfad, d => d.numPages);
+export const pdfSeite = (pfad, nr, breite) => mitPdf(pfad, async d => {
+  const s = await d.getPage(nr);
   try {
-    const s = await d.getPage(nr), v0 = s.getViewport({ scale: 1 }), v = s.getViewport({ scale: breite / v0.width });
+    const v0 = s.getViewport({ scale: 1 }), v = s.getViewport({ scale: Math.min(breite / v0.width, 2.2 * breite / v0.height) });
     const c = Object.assign(document.createElement('canvas'), { width: Math.round(v.width), height: Math.round(v.height) });
     await s.render({ canvasContext: c.getContext('2d'), viewport: v, background: '#fff' }).promise;
     return c;
-  } finally { d.loadingTask?.destroy?.(); }
-}
-export async function pdfAnzahl(blob) {
-  const { getDocument } = await pdfjs(), d = await getDocument({ data: await blob.arrayBuffer(), isEvalSupported: false, wasmUrl: new URL('../vendor/wasm/', import.meta.url).href }).promise;
-  const n = d.numPages;
-  d.loadingTask?.destroy?.();
-  return n;
+  } finally { s.cleanup(); }
+});
+/** Text einer Seite, direkt aus dem PDF. Leer bei Scans. */
+export const pdfText = (pfad, nr) => mitPdf(pfad, async d => {
+  const s = await d.getPage(nr);
+  try { return (await s.getTextContent()).items.map(x => (x.str ?? '') + (x.hasEOL ? '\n' : '')).join('').replace(/[ \t]+/g, ' ').replace(/ ?\n ?/g, '\n').replace(/\n{3,}/g, '\n\n').trim(); }
+  finally { s.cleanup(); }
+});
+/** Steht auf dem Bild überhaupt etwas? (Leere Rückseiten nicht an Gemini schicken) */
+export function istLeer(c) {
+  const k = Object.assign(document.createElement('canvas'), { width: 48, height: 64 }), g = k.getContext('2d', { willReadFrequently: true });
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(c, 0, 0, 48, 64);
+  const d = g.getImageData(3, 3, 42, 58).data;
+  let min = 255, max = 0;
+  for (let i = 0; i < d.length; i += 4) { const h = (d[i] * 3 + d[i + 1] * 6 + d[i + 2]) / 10; min = Math.min(min, h); max = Math.max(max, h); }
+  return max - min < 6;
 }
 
 /** Foto verkleinern (lange Kante, Standard 1600 px) und als JPEG liefern. Drehung aus der Kamera wird übernommen. */
