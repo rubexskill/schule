@@ -5,8 +5,7 @@ Pro Fach ein KI-Lehrer mit Whiteboard, eigenem Ordner und Live-Gespräch. Web-Ap
 - Regeln und Stil: [`GESCHMACK.md`](GESCHMACK.md) · Stand und Einrichten: [`FORTSCHRITT.md`](FORTSCHRITT.md) · Fremdes: [`LIZENZEN.md`](LIZENZEN.md)
 - Hier liegt nur die App. Schulsachen und Schlüssel sind nie in diesem Repo.
 
-Testen:
+Testen (braucht Playwright mit Chromium), am besten höchstens drei Dateien gleichzeitig:
 ```
-node --test tests/einheit.test.mjs
-node --test tests/browser.test.mjs
+for t in tests/*.test.mjs; do node --test $t; done
 ```
