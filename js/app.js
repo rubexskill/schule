@@ -61,7 +61,7 @@ beiAenderung(pfad => {
   if (seite?.dateien?.(pfad, jetzt)) zeichne();
 });
 await wechsle();
-starteSync();
+starteSync().then(() => import('./lesen.js')).then(m => m.liesOffene()).catch(() => {});
 navigator.storage?.persist?.().catch(() => {});
 
 let heute = tag();

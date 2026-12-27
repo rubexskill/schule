@@ -1,5 +1,5 @@
 // Rechnen rund ums Lernen: Lernstand, Lern-Pool, Fristen. Gleiche Regeln wie im Dashboard. Ohne Oberfläche.
-import { hole, aendere, speichere, speichereAlle, SCHULE, POOL, PLAN, ordnerPfad } from './speicher.js';
+import { hole, setze, aendere, speichere, speichereAlle, SCHULE, POOL, PLAN, ordnerPfad } from './speicher.js';
 import { inMinuten, tag, istTag, tageBis, datumVon } from './zeit.js';
 import { klemme, zahl, neueId } from './hilfe.js';
 import { fachVon } from './faecher.js';
@@ -87,7 +87,10 @@ export const eintraege = (fach, { seit = '' } = {}) => hole(ordnerPfad(fach)).ei
 export function vorgeschlageneArbeit(fach, heute = tag()) {
   const l = hole(SCHULE).klausuren.filter(k => k.art !== 'test' && istTag(k.datum) && k.datum < heute && fachVon(k.fach)?.id === fach).map(k => k.datum).sort();
   const d = l.at(-1);
-  return d && d > letzteArbeit(fach) ? d : '';
+  return d && d > letzteArbeit(fach) && d > (hole(ordnerPfad(fach)).letzteArbeit?.geprueft ?? '') ? d : '';
 }
+/** Nach einer Klausur beginnt der neue Stoff von selbst. Von Hand gesetzte Marker bleiben, bis die nächste Klausur vorbei ist. */
+export function rueckeVor(fach) { const d = vorgeschlageneArbeit(fach); if (d) setze(ordnerPfad(fach), 'letzteArbeit', { datum: d, geprueft: d }); return d; }
+export const setzeLetzteArbeit = (fach, datum) => setze(ordnerPfad(fach), 'letzteArbeit', { datum, geprueft: tag() });
 export const wochentag = t => ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'][datumVon(t).getDay()];
 export { speichere };

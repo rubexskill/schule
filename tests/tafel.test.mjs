@@ -142,14 +142,17 @@ test('Volle Seite, gedrosselter Prozessor: Schreiben und Schieben bleiben flüss
   await s.waitForTimeout(800);
   const cdp = await s.context().newCDPSession(s);
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
-  await s.evaluate(() => { window.lang = []; new PerformanceObserver(l => l.getEntries().forEach(e => lang.push(Math.round(e.duration)))).observe({ entryTypes: ['longtask'] }); });
-  await z.stift(welle(200, 300, 80, 4));
-  const beimSchreiben = await s.evaluate(() => { const l = window.lang; window.lang = []; return l; });
-  await z.finger(Array.from({ length: 20 }, (_, i) => [600, 700 - i * 12]));
-  await s.waitForTimeout(400);
-  const beimSchieben = await s.evaluate(() => window.lang);
-  console.log('lange Aufgaben (ms) beim Schreiben', beimSchreiben, 'beim Schieben', beimSchieben);
-  assert.ok(Math.max(0, ...beimSchreiben) < 120, 'Schreiben ruckelt: ' + beimSchreiben);
+  // Gezählt wird nur die eigene Rechenzeit. Das Malen selbst macht am iPad der Grafikchip, hier im Test der Prozessor.
+  const rechenzeit = async f => {
+    await cdp.send('Profiler.enable'); await cdp.send('Profiler.start');
+    await f();
+    const { profile: p } = await cdp.send('Profiler.stop'), n = new Map(p.nodes.map(x => [x.id, x.callFrame.functionName]));
+    return p.samples.reduce((m, id, i) => m + (['(program)', '(idle)', '(garbage collector)'].includes(n.get(id)) ? 0 : p.timeDeltas[i]), 0) / 1000;
+  };
+  const schreiben = await rechenzeit(async () => { await z.stift(welle(200, 300, 80, 4)); await s.waitForTimeout(300); }) / 80;
+  const schieben = await rechenzeit(async () => { await z.finger(Array.from({ length: 20 }, (_, i) => [600, 700 - i * 12])); await s.waitForTimeout(400); }) / 20;
+  console.log(`eigene Rechenzeit bei 4-fach gedrosseltem Prozessor: ${schreiben.toFixed(1)} ms pro Stiftbewegung, ${schieben.toFixed(1)} ms pro Fingerbewegung`);
+  assert.ok(schreiben < 5 && schieben < 14, 'zu langsam');
   await fertig(s);
 });
 

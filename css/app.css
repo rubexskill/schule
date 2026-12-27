@@ -182,6 +182,7 @@ textarea.eingabe{resize:none;line-height:1.4;min-height:96px}
 .auswahl button[aria-pressed=true]{background:var(--blau);color:#fff;font-weight:600}
 .knoepfe{display:flex;gap:10px;margin-top:4px;flex-wrap:wrap}
 .blatt .knopf{height:50px;font-size:17px;flex:1}
+.blattinhalt>.knopf{flex:none}
 .auswahl.gleich{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}.auswahl.gleich button{padding:0;text-align:center}
 .blatt .knopf.kurz{flex:none}
 .anlegen{display:flex;gap:10px;flex:none}
@@ -226,3 +227,30 @@ textarea.eingabe{resize:none;line-height:1.4;min-height:96px}
   .knoepfe{gap:8px}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+/* ── Ordner ─────────────────────────────────────────── */
+.ordnerknoepfe{display:flex;gap:.625rem}.ordnerknoepfe .knopf{flex:0 1 10rem}
+.markerzeile{flex-direction:row;align-items:center;padding:.875rem 1.25rem;flex:none!important;width:100%}
+.markerzeile .links{flex:1}.markerzeile b{display:block;font-weight:600;font-size:.9375rem}.markerzeile small{color:var(--grau2);font-size:var(--t13)}
+.suche{flex:none;min-height:2.75rem;padding:.5rem 1rem}
+.ab{font-size:1.25rem;font-weight:700;letter-spacing:-.01em;margin-top:.375rem}
+.blaetter{display:grid;grid-template-columns:repeat(auto-fill,minmax(17rem,1fr));gap:.75rem}
+.blaetter.alt{opacity:.72}
+.ordnerseite{align-content:start;flex:0 0 auto!important}
+.blattkarte{display:flex;gap:.875rem;align-items:center;padding:.75rem;border-radius:1.25rem;background:var(--flaeche);border:1px solid var(--rand);min-width:0;min-height:6.5rem}
+.bvorschau{width:4rem;height:5.125rem;border-radius:.625rem;background:rgba(255,255,255,.08) 50% 0/cover no-repeat;display:grid;place-items:center;color:var(--grau3);flex:none}
+.bvorschau svg{width:1.75rem;height:1.75rem}.bvorschau.da svg{display:none}
+.btext{min-width:0;flex:1}.btext b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-weight:600;font-size:1rem;line-height:1.3;overflow-wrap:break-word;hyphens:auto}
+.btext small{display:block;color:var(--grau2);font-size:var(--t13);margin-top:.1875rem}.btext .liest{color:#5EB0FF}
+.blatt.breit{width:min(46rem,100%)}
+.themenchips{display:flex;flex-wrap:wrap;gap:8px}.themenchips span{background:rgba(255,255,255,.1);border-radius:99px;padding:6px 12px;font-size:14px;font-weight:500}
+.ltext{padding:14px 16px;font-size:16px;line-height:1.5;white-space:pre-line;overflow-wrap:anywhere}
+.blattbilder{display:flex;flex-direction:column;gap:12px}.blattbilder img{width:100%;border-radius:14px;background:#fff}
+.seitenwahl{display:flex;gap:10px;overflow-x:auto;padding:4px 2px 6px;touch-action:pan-x;flex:none}
+.sbild{width:112px;height:148px;border-radius:14px;background:var(--karte2);position:relative;flex:none;overflow:hidden;display:grid;place-items:center}
+.sbild img{width:100%;height:100%;object-fit:cover}
+.sbild.dazu{border:1.5px dashed rgba(255,255,255,.2);background:none;align-content:center;gap:8px;color:#5EB0FF;text-align:center}.sbild svg{width:28px;height:28px;margin:auto}.sbild small{font-size:13px;font-weight:500}
+.sbild.laedt{animation:puls 1s infinite alternate}
+.pdfbild{text-align:center;color:var(--grau2)}.pdfbild b,.pdfbild small{display:block}
+.sweg{position:absolute;right:0;top:0;width:44px;height:44px;display:grid!important;place-items:center}.sweg::before{content:"";position:absolute;width:26px;height:26px;border-radius:50%;background:rgba(0,0,0,.65)}.sweg svg{width:14px;height:14px;position:relative;color:#fff}
+@media (max-width:699.9px){.blaetter{grid-template-columns:1fr}.ordnerknoepfe .knopf{flex:1;padding:0 .5rem}}

@@ -79,6 +79,7 @@ export async function oeffne(w, vorher) {
   el.animate?.([{ opacity: 0, transform: 'scale(.985)' }, { opacity: 1, transform: 'none' }], { duration: vorher ? 260 : 1, easing: 'cubic-bezier(.32,.72,0,1)' });
   // Steht in der Zentrale etwas Neueres (vom anderen Gerät)? Kommt über beiAenderung herein.
   T.abhoerer = beiAenderung((p, quelle) => { if (p === pfad && quelle === 'sync') vonFern(); if (T?.leiste && [SCHULE, PLAN, pfadO].includes(p)) zeichneSeitenleiste(); });
+  if (T.leer && w.blatt) blattAuflegen(w.blatt);
   const warLeer = T.leer;
   holeTafel(pfad).then(d => { if (T?.pfad === pfad && warLeer && T.leer && d.seiten.length) auf(); });
   const mehr = await import('./lehrer.js').catch(e => (console.error(e), null));
@@ -86,6 +87,19 @@ export async function oeffne(w, vorher) {
 }
 let nr = 0;
 
+/** Ein Blatt aus dem Ordner als Seiten auflegen (Link „Auf dem Whiteboard bearbeiten“). */
+async function blattAuflegen(id) {
+  const t = T, e = finde(ordnerPfad(t.f.id), 'eintraege', id);
+  if (!e) return;
+  try {
+    const { seitenAus, merkeBenutzt } = await import('./hinzufuegen.js'), s = await seitenAus(e, t.brett.seiten[0]);
+    if (T !== t || !s.length) return;
+    const erste = t.brett.seiten[0].id;
+    s.forEach((x, i) => t.brett.neueSeite(x, i + 1, false));
+    t.brett.entferneSeite(erste);
+    merkeBenutzt(t.f.id, id);
+  } catch (x) { meldung(x.message); }
+}
 /** Vom anderen Gerät ist etwas gekommen: mit dem mischen, was hier noch nicht gesichert ist. */
 function vonFern() {
   if (!T) return;

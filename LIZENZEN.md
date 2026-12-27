@@ -4,3 +4,6 @@ Alles Fremde in dieser App. Es wird nichts zur Laufzeit von fremden Servern nach
 
 ## Inter (Schrift, `fonts/inter.woff2`)
 SIL Open Font License 1.1, Volltext in `fonts/LICENSE-Inter.txt`. Quelle: npm `@fontsource-variable/inter` 6.0.0 (aus dem Dashboard übernommen).
+
+## PDF.js (`vendor/pdf*.mjs`, `vendor/wasm/`)
+Apache 2.0, Volltext in `vendor/LICENSE-pdfjs.txt`, eingebaute Bild-Entpacker in `vendor/wasm/LICENSES.txt`. Von Mozilla, npm `pdfjs-dist` 6.5.438, unverändert (legacy-Fassung). Zeigt PDFs an und macht sie zu Whiteboard-Seiten. Wird erst beim ersten PDF geladen.

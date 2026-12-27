@@ -21,7 +21,7 @@ export function liesWeg(hash = location.hash) {
   const f = fach(p.get('fach')) ?? fachVon(p.get('fach'));
   if (!f) return start;
   const w = { fach: f.id, tiefe: 2 };
-  if (p.has('tafel')) return { ...w, seite: 'tafel', tafel: p.get('tafel'), session: p.has('session'), thema: p.get('thema') ?? '', klausur: p.get('k') ?? '', modus: p.get('modus') ?? '', tiefe: 3 };
+  if (p.has('tafel')) return { ...w, seite: 'tafel', tafel: p.get('tafel'), session: p.has('session'), thema: p.get('thema') ?? '', klausur: p.get('k') ?? '', modus: p.get('modus') ?? '', blatt: p.get('blatt') ?? '', tiefe: 3 };
   if (p.has('ordner')) return { ...w, seite: 'ordner', eintrag: p.get('ordner') };
   if (p.has('arbeit') || p.has('test')) return { ...w, seite: 'vorbereiten', art: p.has('test') ? 'test' : 'klausur', klausur: p.get('arbeit') || p.get('test') || '' };
   if (p.has('vokabeln') && f.id === 'englisch') return { ...w, seite: 'vokabeln' };

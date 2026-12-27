@@ -2,7 +2,7 @@
 import { html, zeige, ICON, PFEIL, mehrzahl, vibriere } from './hilfe.js';
 import { hole, SCHULE, PLAN, POOL, VOKABELN, ordnerPfad } from './speicher.js';
 import { fach as holeFach, istVokabelTest } from './faecher.js';
-import { kommende, offeneAufgaben, lernstand, inTagen, artName, hakeAb, eintraege, letzteArbeit, klausurThemen, klausur, wochentag } from './lernen.js';
+import { kommende, offeneAufgaben, lernstand, inTagen, artName, hakeAb, eintraege, letzteArbeit, klausurThemen, klausur, wochentag, rueckeVor } from './lernen.js';
 import { faellige, alle } from './vokabelplan.js';
 import { tag, tageBis, frist, kurzesDatum, kurzZeit, wannWar } from './zeit.js';
 import { aktionen, gehalten } from './akt.js';
@@ -11,6 +11,7 @@ import { aufgabeForm, klausurForm, holeAufgabe } from './formulare.js';
 import { geh } from './weg.js';
 import { neueId } from './hilfe.js';
 
+export const betritt = w => rueckeVor(w.fach);
 export const dateien = (p, w) => [SCHULE, PLAN, POOL, VOKABELN, ordnerPfad(w.fach)].includes(p);
 
 const gross = (weg, icon, titel, unter, akt = 'geh') => html`<button class="grossknopf tipp" data-akt="${akt}" data-weg="${weg}"><span class="fzeichen">${icon}</span><span><b>${titel}</b><small>${unter}</small></span></button>`;

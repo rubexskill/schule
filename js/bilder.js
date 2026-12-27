@@ -17,7 +17,7 @@ export function bildVon(pfad) {
 let pdfP;
 export const pdfjs = () => pdfP ??= import('../vendor/pdf.min.mjs').then(m => { m.GlobalWorkerOptions.workerSrc = new URL('../vendor/pdf.worker.min.mjs', import.meta.url).href; return m; }).catch(e => { pdfP = null; throw e; });
 export async function pdfSeite(blob, nr, breite) {
-  const { getDocument } = await pdfjs(), d = await getDocument({ data: await blob.arrayBuffer(), isEvalSupported: false }).promise;
+  const { getDocument } = await pdfjs(), d = await getDocument({ data: await blob.arrayBuffer(), isEvalSupported: false, wasmUrl: new URL('../vendor/wasm/', import.meta.url).href }).promise;
   try {
     const s = await d.getPage(nr), v0 = s.getViewport({ scale: 1 }), v = s.getViewport({ scale: breite / v0.width });
     const c = Object.assign(document.createElement('canvas'), { width: Math.round(v.width), height: Math.round(v.height) });
@@ -26,7 +26,7 @@ export async function pdfSeite(blob, nr, breite) {
   } finally { d.loadingTask?.destroy?.(); }
 }
 export async function pdfAnzahl(blob) {
-  const { getDocument } = await pdfjs(), d = await getDocument({ data: await blob.arrayBuffer(), isEvalSupported: false }).promise;
+  const { getDocument } = await pdfjs(), d = await getDocument({ data: await blob.arrayBuffer(), isEvalSupported: false, wasmUrl: new URL('../vendor/wasm/', import.meta.url).href }).promise;
   const n = d.numPages;
   d.loadingTask?.destroy?.();
   return n;
