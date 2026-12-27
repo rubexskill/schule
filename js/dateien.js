@@ -4,7 +4,11 @@ import { frage, zentrale } from './github.js';
 
 const L = lager('dateien');
 let baum = new Map();                 // Pfad → sha, Stand vom letzten Abgleich
-export const setzeBaum = b => { baum = b; };
+/** Welche Erklärungen es gibt, merkt sich das Gerät. So sind sie auch offline da. */
+const ERKL = p => /^schule-daten\/[a-z]+\/erklaerungen\//.test(p);
+export const setzeBaum = b => { baum = b; geraet.setze('erklaerungen', Object.fromEntries([...b].filter(([p]) => ERKL(p)))); };
+/** [[Pfad, sha]] aller Dateien in einem Verzeichnis */
+export const dateienUnter = pfad => (baum.size ? [...baum] : Object.entries(geraet.hole('erklaerungen', {}) ?? {})).filter(([p]) => p.startsWith(pfad));
 const sicher = p => { if (!/^schule-daten\/[a-z]+\/[\w./-]+$/.test(p) || p.includes('..')) throw new Error('Unbekannte Datei'); return p; };
 
 /** Große Dateien immer nacheinander anfassen (lesen, hochladen, Vorschau), sonst geht dem iPad der Speicher aus. */
@@ -34,6 +38,17 @@ export async function holeDatei(pfad) {
     return new Blob([puffer], { type: art });
   })().finally(() => laufend.delete(pfad)));
   return laufend.get(pfad);
+}
+/** Textdatei, die sich unter demselben Namen ändern kann. Ohne Netz kommt die letzte Fassung aus dem Gerät. → { text, sha } */
+export async function holeFrisch(pfad, sha) {
+  sicher(pfad);
+  const da = await L.hole(pfad).catch(() => null), alsText = p => new TextDecoder().decode(p);
+  if (da?.sha === sha) return { text: alsText(da.puffer), sha };
+  try {
+    const puffer = await frage(`/repos/${zentrale()}/git/blobs/${sha}`, { art: 'application/vnd.github.raw+json', roh: true });
+    await L.setze(pfad, { puffer, art: 'text/markdown', sha, offen: false }).catch(() => {});
+    return { text: alsText(puffer), sha };
+  } catch (e) { if (da) return { text: alsText(da.puffer), sha: da.sha }; throw e; }
 }
 export const ARTEN = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', pdf: 'application/pdf', txt: 'text/plain' };
 

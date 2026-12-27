@@ -12,9 +12,9 @@ import { setzeThemenblatt, keinThemenblatt } from './themen-ki.js';
 const zerlege = t => t.split(/\n|,|;|\bund\b/).map(x => x.trim().replace(/^[-–•*\d.)\s]+/, '').replace(/^(das|die|der|mit)\s+/i, '')).filter(x => x.length > 1).map(x => x[0].toUpperCase() + x.slice(1));
 const eintrag = (fach, id) => finde(ordnerPfad(fach), 'eintraege', id);
 /** Knöpfe zu den Stellen im Ordner: „Seite 3“ oder „Übungsblatt · Seite 3“ */
-export function quellenKnoepfe(fach, quellen, extra = '') {
+export function quellenKnoepfe(fach, quellen, extra = '', vorne = '') {
   const Q = (quellen ?? []).map((q, i) => [q, eintrag(fach, q.id), i]).filter(x => x[1]?.dateien?.length), einer = new Set(Q.map(x => x[1].id)).size === 1;
-  return Q.length ? html`<div class="quellen">${Q.map(([q, e, i]) => html`<button class="quellknopf" data-quelle="${i}" ${extra} aria-label="Zeigen: ${quellenName(e, q.seite)}">${ICON.seite}<span class="eine">${(e.seiten ?? 1) > 1 ? `Seite ${q.seite}${einer ? '' : ` · ${e.titel || 'Blatt'}`}` : e.titel || 'Blatt'}</span></button>`)}</div>` : '';
+  return Q.length || vorne ? html`<div class="quellen">${vorne}${Q.map(([q, e, i]) => html`<button class="quellknopf" data-quelle="${i}" ${extra} aria-label="Zeigen: ${quellenName(e, q.seite)}">${ICON.seite}<span class="eine">${(e.seiten ?? 1) > 1 ? `Seite ${q.seite}${einer ? '' : ` · ${e.titel || 'Blatt'}`}` : e.titel || 'Blatt'}</span></button>`)}</div>` : '';
 }
 
 /**

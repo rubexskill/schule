@@ -8,6 +8,10 @@ export const POOL = 'dashboard-daten/lernpool.json';
 export const PLAN = 'dashboard-daten/plan.json';
 export const ANSICHT = 'schule-daten/einstellungen.json';
 export const VOKABELN = 'schule-daten/englisch/vokabeln.json';
+/** Bestellungen an den geplanten Claude-Auftrag */
+export const AUFTRAEGE = 'schule-daten/auftraege.json';
+/** Aufbereitete Probe- und Altklausuren eines Fachs */
+export const probenPfad = fach => `schule-daten/${fach}/probeklausuren.json`;
 export const ordnerPfad = fach => `schule-daten/${fach}/index.json`;
 export const tafelPfad = (fach, id) => `schule-daten/${fach}/tafeln/${id}.json`;
 const TAFEL = /^schule-daten\/[a-z]+\/tafeln\/[\w-]+\.json$/;
@@ -20,6 +24,8 @@ export function leer(pfad) {
   if (pfad === PLAN) return { bloecke: [] };
   if (pfad === ANSICHT) return { ansicht: {}, liveZaehler: [] };
   if (pfad === VOKABELN) return { listen: [], vokabeln: [] };
+  if (pfad === AUFTRAEGE) return { auftraege: [] };
+  if (/\/probeklausuren\.json$/.test(pfad)) return { klausuren: [], wahl: [], versuche: [] };
   if (istTafel(pfad)) return { seiten: [] };
   return { letzteArbeit: {}, eintraege: [], tafeln: [], vorbereitungen: [] };
 }

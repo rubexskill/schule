@@ -56,7 +56,7 @@ export function tabelle(kopf, zeilen) {
   return `<div class="stabelle"><table>${K.length ? `<thead><tr>${voll(K).map(z => { const pk = /^\s*(?:\*([^*]+)\*|_([^_]+)_)\s*$/.exec(z); return `<th>${pk ? `<u>${zeile(pk[1] ?? pk[2])}</u>` : zeile(z)}</th>`; }).join('')}</tr></thead>` : ''}<tbody>${Z.map(z => `<tr>${voll(z).map(x => `<td>${zeile(x)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 const zellen = z => z.trim().replace(/^\||\|$/g, '').split(/(?<!\\)\|/).map(x => x.trim().replace(/\\\|/g, '|'));
-const KASTEN = [[/^(merke|merksatz|wichtig)\b/i, 'merke'], [/^(typischer? fehler|achtung|vorsicht|fehler)\b/i, 'fehler'], [/^(beispiel)\b/i, 'beispiel'], [/^(tipp|trick|klausurtipp|eselsbrücke)\b/i, 'tipp']];
+const KASTEN = [[/^(merke|merksatz|wichtig)\b/i, 'merke'], [/^(typischer? fehler|achtung|vorsicht|fehler)\b/i, 'fehler'], [/^(beispiel)\b/i, 'beispiel'], [/^(tipp|trick|klausurtipp|eselsbrücke)\b/i, 'tipp'], [/^(zusatzwissen|nicht aus deinem ordner|allgemeinwissen)\b/i, 'extra']];
 export const kastenArt = t => KASTEN.find(([r]) => r.test(String(t).replace(/^[*\s]+/, '')))?.[1] ?? 'merke';
 
 /** Mehrere Absätze Markdown → HTML. Bilder: ```skizze und ```graph mit JSON. Lösung zum Aufklappen: :::loesung … ::: */
@@ -91,7 +91,7 @@ export function absaetze(text, { tiefe = 0 } = {}) {
       aus.push(`<div class="formel">${grosseFormel(f)}</div>`);
       continue;
     }
-    if ((m = /^(#{1,5})\s+(.*)/.exec(t))) { zu(); aus.push(`<h${Math.min(5, m[1].length + 1)}>${zeile(m[2].replace(/#+$/, ''))}</h${Math.min(5, m[1].length + 1)}>`); continue; }
+    if ((m = /^(#{1,5})\s+(.*)/.exec(t))) { zu(); const h = Math.max(2, m[1].length); aus.push(`<h${h}>${zeile(m[2].replace(/#+$/, ''))}</h${h}>`); continue; }
     if (/^(-{3,}|\*{3,})$/.test(t)) { zu(); aus.push('<hr>'); continue; }
     if (t[0] === '>' && tiefe < 3) {
       zu();

@@ -1,6 +1,8 @@
 // Arbeit oder Test vorbereiten: Themen festlegen, dann pro Thema erklären → üben → abfragen. Dazu der Lernplan fürs Dashboard.
 import { $, html, zeige, ICON, PFEIL, mehrzahl, neueId } from './hilfe.js';
-import { hole, finde, aendere, SCHULE, PLAN, POOL, ordnerPfad } from './speicher.js';
+import { hole, finde, aendere, SCHULE, PLAN, POOL, AUFTRAEGE, ordnerPfad } from './speicher.js';
+import { ladeErklaerungen, erklaerungZu, beiErklaerungen, bestellung, bestelle, storniere } from './erklaerungen.js';
+import { erklaerungsWeg } from './erklaeren.js';
 import { fach as holeFach, istVokabelTest } from './faecher.js';
 import { klausur, kommende, lernstand, inTagen, artName, wochentag, letzteArbeit, inDenPool, rueckeVor } from './lernen.js';
 import { themenMitStand, setzeThemen, vorbereitung, ohnePlatz, naechster, SCHRITT, lernplan } from './vorbereitung.js';
@@ -18,8 +20,8 @@ import { geh, liesWeg } from './weg.js';
 import { liesOffene, offeneBilder, beiLesen, leseStand, liest } from './lesen.js';
 import { ladeText, textDa } from './texte.js';
 
-export const dateien = (p, w) => [SCHULE, PLAN, POOL, ordnerPfad(w.fach)].includes(p);
-export const betritt = w => { versucht.clear(); rueckeVor(w.fach); liesOffene(); };
+export const dateien = (p, w) => [SCHULE, PLAN, POOL, AUFTRAEGE, ordnerPfad(w.fach)].includes(p);
+export const betritt = w => { versucht.clear(); rueckeVor(w.fach); liesOffene(); ladeErklaerungen(w.fach); };
 /** Der Text des Themenblatts wird gebraucht, um die gespeicherte Liste damit zu vergleichen. Der Ordner kann auch erst nach dem Öffnen der Seite ankommen. */
 const versucht = new Set();
 function ladeThemenblatt(fach) {
@@ -36,8 +38,16 @@ const lage = () => { const w = liesWeg(), id = kennung(w), k = klausur(id); retu
 /** Text am Knopf „Aus dem Ordner“, während die Themenliste entsteht. Überlebt das Neuzeichnen. */
 const neu = () => { const el = $('#seite'), w = liesWeg(); if (w.seite === 'vorbereiten' && $('.vorseite', el)) zeichne(el, w); };
 beiThemen(neu);
+beiErklaerungen(neu);
 beiLesen(() => { const { fach, id } = lage(); if (fach && themenStand(fach, id)) neu(); });
 
+/** Karte über den Themen: Erklärungen bestellen oder sehen, wie viele da sind. Sind alle da, verschwindet sie. */
+function erklaerKarte(fach, id, themen) {
+  const da = themen.filter(t => erklaerungZu(fach, t)).length, b = bestellung(fach, id);
+  if (b) return html`<section class="karte bilderkarte"><span class="links"><b>Erklärungen sind bestellt${da ? ` · ${da} von ${themen.length} da` : ''}</b><small>Claude schreibt sie beim nächsten Lauf aus deinen Blättern. Kostet keine Gemini-Anfragen.</small></span><button class="knopf zweit" data-akt="erklaerungenDoch">Abbestellen</button></section>`;
+  if (da === themen.length) return '';
+  return html`<section class="karte bilderkarte"><span class="links"><b>${da ? `Erklärungen: ${da} von ${themen.length} da` : 'Erklärungen von Claude'}</b><small>${da ? 'Die anderen schreibt Claude auf Bestellung dazu.' : 'Ausführlich, aus deinen Blättern, mit Beispielen und Übungen. Kostet keine Gemini-Anfragen.'}</small></span><button class="knopf zweit" data-akt="erklaerungenHolen">Holen</button></section>`;
+}
 export function zeichne(el, w) {
   const f = holeFach(w.fach), { id, k, test, themen } = lage(), sucht = themenStand(f.id, id), wartet = !sucht && entwurf(f.id, id), name = test ? 'Test' : 'Arbeit';
   const andere = kommende(f.id).filter(x => (x.art === 'test') === test && !istVokabelTest(x) && x.id !== id), stand = k ? lernstand(k) : themen.length ? Math.round(themen.reduce((n, t) => n + (t.stand ?? 0), 0) / themen.length) : 0;
@@ -54,9 +64,10 @@ export function zeichne(el, w) {
   const ordner = wahl('themenOrdner', ICON.ordner, 'Aus dem Ordner', sucht ? (liest() && /Blätter werden/.test(sucht) && B.map(leseStand).find(s => s.art === 'laeuft' && /Seite/.test(s.text))?.text) || sucht : B.length ? `${mehrzahl(B.length, 'Blatt', 'Blätter')}${letzteArbeit(f.id) ? ' seit der letzten Arbeit' : ''}` : 'Seit der letzten Arbeit ist noch nichts drin'), selbst = wahl('themenSelbst', ICON.mikro, 'Themen selbst nennen', 'Tippen oder sprechen');
   zeige(el, html`<div class="fachseite vorseite" style="--f:${f.farbe}">${seitenkopf(`${name} vorbereiten`, f.name)}${kopf}
     ${abgleich}${!themen.length ? html`<h2 class="ab">Was kommt dran?</h2><div class="grosse zwei">${test ? [selbst, ordner] : [ordner, selbst]}</div>` : html`
-      <button class="knopf blau los" data-akt="stunde" data-thema="${weiter.titel}" data-modus="${naechster(weiter)}">${ICON.hut}<span class="eine">${SCHRITT[naechster(weiter)]}: ${weiter.titel}</span></button>
+      <button class="knopf blau los" data-akt="lerne" data-thema="${weiter.titel}" data-modus="${naechster(weiter)}">${ICON.hut}<span class="eine">${SCHRITT[naechster(weiter)]}: ${weiter.titel}</span></button>
+      ${erklaerKarte(f.id, id, themen)}
       <section class="karte"><div class="kopfzeile"><span class="titel">Themen</span><button class="neben gross" data-akt="themenAendern">Ändern</button></div>
-        <div class="zeilen">${themen.map((t, i) => html`${t.bereich && t.bereich !== themen[i - 1]?.bereich ? html`<h3 class="bereich">${t.bereich}</h3>` : ''}<div class="zeile vthema"><button class="ztext" data-akt="themaMenue" data-thema="${t.titel}"><b>${t.titel}</b><span class="balken"><i style="width:${t.stand ?? 0}%"></i></span><small>${t.stand == null ? 'noch nicht angefangen' : `${t.stand} %`}</small></button><button class="knopf zweit" data-akt="stunde" data-thema="${t.titel}" data-modus="${naechster(t)}">${SCHRITT[naechster(t)]}</button>${quellenKnoepfe(f.id, t.quellen, html`data-akt="themaQuelle" data-thema="${t.titel}"`)}</div>`)}</div></section>
+        <div class="zeilen">${themen.map((t, i) => html`${t.bereich && t.bereich !== themen[i - 1]?.bereich ? html`<h3 class="bereich">${t.bereich}</h3>` : ''}<div class="zeile vthema"><button class="ztext" data-akt="themaMenue" data-thema="${t.titel}"><b>${t.titel}</b><span class="balken"><i style="width:${t.stand ?? 0}%"></i></span><small>${t.stand == null ? 'noch nicht angefangen' : `${t.stand} %`}</small></button><button class="knopf zweit" data-akt="lerne" data-thema="${t.titel}" data-modus="${naechster(t)}">${SCHRITT[naechster(t)]}</button>${quellenKnoepfe(f.id, t.quellen, html`data-akt="themaQuelle" data-thema="${t.titel}"`, erklaerungZu(f.id, t) ? html`<button class="quellknopf erkl" data-akt="erklaerungAuf" data-thema="${t.titel}">${ICON.heft}<span class="eine">Erklärung</span></button>` : '')}</div>`)}</div></section>
       <div class="vknoepfe"><button class="knopf zweit" data-akt="stunde" data-thema="" data-modus="quiz">${ICON.blitz} Alles abfragen</button><button class="knopf zweit" data-akt="lernplanZeigen">${ICON.karten} Lernplan ans Dashboard</button></div>`}
     ${hinweise.length ? html`<section class="karte"><span class="titel">Hinweise zur Arbeit</span><div class="zeilen">${hinweise.slice(0, 4).map(e => html`<button class="zeile" data-akt="geh" data-weg="fach=${f.id}&ordner=${e.id}"><span class="ztext"><b class="eine">${e.titel}</b><small>${kurzesDatum(e.datum)}</small></span>${PFEIL}</button>`)}</div></section>` : ''}
   </div>`);
@@ -101,15 +112,25 @@ aktionen.terminForm = () => {
   });
 };
 aktionen.wechsleArbeit = el => geh(el.dataset.weg, { ersetzen: true });
-const starte = (thema, modus, session = true) => { const { fach, id } = lage(); geh(`fach=${fach}&tafel=${neueId()}&k=${encodeURIComponent(id)}&thema=${encodeURIComponent(thema || (modus === 'quiz' ? 'Alles abfragen' : ''))}&modus=${modus}${session ? '&session' : ''}`); };
+const starte = (thema, modus, session = true, { fach, id } = lage()) => { geh(`fach=${fach}&tafel=${neueId()}&k=${encodeURIComponent(id)}&thema=${encodeURIComponent(thema || (modus === 'quiz' ? 'Alles abfragen' : ''))}&modus=${modus}${session ? '&session' : ''}`); };
 aktionen.stunde = el => {
   if (!hatSchluessel()) return meldung('Trag zuerst deinen Gemini-Schlüssel ein.', { text: 'Einstellungen', tu: () => aktionen.einstellungen() });
   starte(el.dataset.thema, el.dataset.modus);
 };
+/** „Erklären“ öffnet zuerst die Erklärung von Claude, wenn es eine gibt. Sonst erklärt der Lehrer live. */
+aktionen.lerne = el => {
+  const { fach, id, test, themen } = lage(), t = themen.find(t => t.titel === el.dataset.thema);
+  if (t && el.dataset.modus === 'erklaeren' && erklaerungZu(fach, t)) return geh(erklaerungsWeg(fach, id, t, test ? 'test' : ''));
+  aktionen.stunde(el);
+};
+aktionen.erklaerungAuf = el => { const { fach, id, test, themen } = lage(), t = themen.find(t => t.titel === el.dataset.thema); if (t) geh(erklaerungsWeg(fach, id, t, test ? 'test' : '')); };
+aktionen.erklaerungenHolen = () => { const { fach, id } = lage(); bestelle(fach, id); meldung('Bestellt. Claude schreibt die Erklärungen beim nächsten Lauf.', null, 5000); };
+aktionen.erklaerungenDoch = () => { const { fach, id } = lage(), a = bestellung(fach, id); if (a) storniere(a); };
 aktionen.themaMenue = el => {
   const r = el.getBoundingClientRect(), t = el.dataset.thema, alt = hole(ordnerPfad(lage().fach)).tafeln.filter(x => x.klausur === lage().id && x.titel === t).sort((a, b) => (b.geaendert ?? '').localeCompare(a.geaendert ?? ''))[0];
   menue(r.left + 24, r.top + 44, t, [
-    ...Object.entries({ erklaeren: 'Erklären lassen', ueben: 'Aufgaben üben', quiz: 'Abfragen lassen' }).map(([m, text]) => ({ text, tu: () => aktionen.stunde({ dataset: { thema: t, modus: m } }) })),
+    ...(erklaerungZu(lage().fach, lage().themen.find(x => x.titel === t) ?? t) ? [{ text: 'Erklärung lesen', tu: () => aktionen.erklaerungAuf({ dataset: { thema: t } }) }] : []),
+    ...Object.entries({ erklaeren: 'Live erklären lassen', ueben: 'Aufgaben üben', quiz: 'Abfragen lassen' }).map(([m, text]) => ({ text, tu: () => aktionen.stunde({ dataset: { thema: t, modus: m } }) })),
     ...(alt ? [{ text: 'Letztes Whiteboard dazu', tu: () => geh(`fach=${lage().fach}&tafel=${alt.id}`) }] : []),
   ]);
 };

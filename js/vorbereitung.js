@@ -43,8 +43,13 @@ export function themenMitStand(fach, id) {
 /** Geübte Themen, die in dieser neuen Liste nicht mehr vorkämen */
 export const ohnePlatz = (alt, neu) => { const n = new Set(neu.map(t => norm(t.titel ?? t))); return alt.filter(t => t.stand != null && !n.has(norm(t.titel))); };
 /** Was hilft bei diesem Thema als Nächstes? */
-export const naechster = t => (t.stand == null || t.stand < 40 ? 'erklaeren' : t.stand < 75 ? 'ueben' : 'quiz');
+export const naechster = t => ((t.stand == null && !t.gelesen) || t.stand < 40 && t.stand != null ? 'erklaeren' : t.stand < 75 ? 'ueben' : 'quiz');
 export const SCHRITT = { erklaeren: 'Erklären', ueben: 'Üben', quiz: 'Abfragen' };
+/** Die Erklärung ist bis zum Ende gelesen. Das ist kein Lernstand, nur der nächste Schritt ändert sich. */
+export function merkeGelesen(fach, id, titel) {
+  const v = vorbereitung(fach, id), t = v?.themen.find(t => norm(t.titel) === norm(titel));
+  if (t && !t.gelesen) speichere(ordnerPfad(fach), 'vorbereitungen', { ...v, themen: v.themen.map(x => (x === t ? { ...t, gelesen: new Date().toISOString() } : x)) });
+}
 /** Aus Themen und Stand Aufgaben für den Lern-Pool. Uhrzeiten verteilt das Dashboard. */
 export function lernplan(themen, { test = false } = {}) {
   const m = test ? .5 : 1, r = n => Math.max(10, Math.round(n * m / 5) * 5), aus = [], offen = [...themen].sort((a, b) => (a.stand ?? -1) - (b.stand ?? -1));

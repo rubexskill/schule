@@ -21,6 +21,7 @@ const SPAETER = {
   vorbereiten: () => import('./vorbereiten.js'),
   vokabeln: () => import('./vokabeln.js'),
   tafel: () => import('./tafel.js'),
+  erklaeren: () => import('./erklaeren.js'),
 };
 
 addEventListener('error', e => { if (e.error) unerwartet(e); });

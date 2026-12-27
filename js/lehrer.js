@@ -8,6 +8,8 @@ import { liveHeute } from './zaehler.js';
 import { ANSICHT, beiAenderung, geraet } from './speicher.js';
 import { quelleAmBrett } from './quelle.js';
 import { merke, erledigt } from './weiter.js';
+import { ladeErklaerungen, erklaerungZu } from './erklaerungen.js';
+import { themenMitStand } from './vorbereitung.js';
 
 const TEXTE = { verbindet: 'Verbindet …', hoert: 'Hört zu', denkt: 'Denkt nach', spricht: 'Spricht' };
 
@@ -50,9 +52,12 @@ export function richteEin(T, el) {
     const knopf = $('[data-l=start]', leiste);
     knopf?.classList.add('laedt');
     const { Stunde } = await import('./stunde.js');
+    if (T.w.thema) await Promise.race([ladeErklaerungen(T.f.id).catch(() => {}), new Promise(ok => setTimeout(ok, 2500))]);
     if (stunde || !T.brett.seiten) return;
     schrift.zeige(true);
     const w = T.w, ziel = { fach: T.f.id, thema: w.thema && !w.hausaufgabe ? w.thema : '', klausur: T.klausur || '', hausaufgabe: T.hausaufgabe || '', modus: w.modus || (T.hausaufgabe ? 'hausaufgabe' : w.thema ? 'erklaeren' : 'frei') };
+    // Die Erklärung von Claude kennt er schon: Der Lehrer knüpft daran an und fängt nicht von vorn an
+    if (ziel.thema && !w.hausaufgabe) ziel.erklaerung = erklaerungZu(ziel.fach, themenMitStand(ziel.fach, ziel.klausur).find(t => t.titel === ziel.thema) ?? ziel.thema)?.text;
     const s = stunde = new Stunde({ brett, schrift, ziel, quelle, h: {
       beiZustand: zeichneLeiste, beiLaut: pegel, melde: t => meldung(t, null, 6500),
       beiEnde: f => {

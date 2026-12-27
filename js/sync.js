@@ -1,6 +1,6 @@
 // Abgleich mit der privaten Zentrale: dashboard-daten/{schule,lernpool,plan}.json und alles unter schule-daten/.
 // Andere Dateien (z. B. Gesundheit) werden nie geladen.
-import { hole, holeBasis, holeSha, istOffen, uebernimm, pruefe, leer, beiAenderung, geraet, bekannt, istTafel, oeffne, offeneTafeln, SCHULE, POOL, PLAN, ANSICHT, VOKABELN, ordnerPfad } from './speicher.js';
+import { hole, holeBasis, holeSha, istOffen, uebernimm, pruefe, leer, beiAenderung, geraet, bekannt, istTafel, oeffne, offeneTafeln, SCHULE, POOL, PLAN, ANSICHT, VOKABELN, AUFTRAEGE, ordnerPfad, probenPfad } from './speicher.js';
 import { mische, gleich } from './mischen.js';
 import { frage, inBase64, schluessel, zentrale, zweig } from './github.js';
 import { alsBase64 } from './hilfe.js';
@@ -18,7 +18,7 @@ const melde = (art, text = '') => {
   if (art === 'gut') geraet.setze('syncZeit', zustand.zeit);
   hoerer.forEach(f => f(zustand));
 };
-const FESTE = [SCHULE, POOL, PLAN, ANSICHT, VOKABELN, ...FAECHER.map(f => ordnerPfad(f.id))];
+const FESTE = [SCHULE, POOL, PLAN, ANSICHT, VOKABELN, AUFTRAEGE, ...FAECHER.flatMap(f => [ordnerPfad(f.id), probenPfad(f.id)])];
 const adresse = pfad => `/repos/${zentrale()}/contents/${pfad.split('/').map(encodeURIComponent).join('/')}`;
 
 let baum = new Map();
