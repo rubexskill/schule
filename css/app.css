@@ -261,3 +261,18 @@ textarea.eingabe{resize:none;line-height:1.4;min-height:96px}
 .rechnet{display:grid;place-items:center;gap:16px;padding:36px 0 44px;text-align:center}
 .rechnet i{width:44px;height:44px;border-radius:50%;background:radial-gradient(circle at 32% 28%,#A9FFF1,#19C2AC 45%,#0A7E9E);animation:puls .8s infinite alternate}
 [aria-pressed=false]>.kreis~.links{opacity:.5}
+
+/* ── Arbeit und Test vorbereiten ────────────────────── */
+.vorseite{align-content:start;flex:0 0 auto!important;max-width:52rem;width:100%;margin:0 auto}
+.vzeile{display:flex;align-items:center;gap:.75rem}.vzeile .links{flex:1;min-width:0}.vzeile b{display:block;font-size:1.25rem;font-weight:700;letter-spacing:-.01em}.vzeile small{color:var(--grau2);font-size:.875rem}
+.vstand{display:flex;align-items:center;gap:.875rem}.vstand .balken{flex:1;height:.5rem}
+.chips{display:flex;flex-wrap:wrap;gap:.5rem}
+.chipknopf{min-height:2.75rem;padding:0 .875rem;border-radius:99px;background:rgba(255,255,255,.1);font-weight:600;font-size:.9375rem;white-space:nowrap}
+.grosse.zwei{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:minmax(10rem,auto);flex:none}
+.los{height:3.5rem;font-size:1.125rem;padding:0 1.5rem;min-width:0}.los svg{width:1.625rem;height:1.625rem;flex:none}
+.vthema{padding:.625rem 0;gap:1rem}.vthema .ztext{flex:1;min-width:0;text-align:left;min-height:2.75rem}.vthema b{display:block;overflow-wrap:break-word;hyphens:auto}.vthema .balken{margin:.4375rem 0 .3125rem}.vthema .knopf{min-width:6.75rem;padding:0 .75rem}
+.vknoepfe{display:flex;flex-wrap:wrap;gap:.75rem}.vknoepfe .knopf{flex:1 1 14rem}
+.grossknopf.laedt{animation:puls .9s infinite alternate}
+.themazeile{padding:4px 12px 4px 6px!important;gap:4px!important}.themazeile textarea{flex:1;min-width:0;min-height:44px;padding:10px 0;line-height:24px;resize:none;overflow:hidden;border:0;background:none;font-size:17px;outline:none;-webkit-appearance:none;appearance:none;caret-color:var(--blau)}
+.themazeile .haken{flex:none}.themazeile .haken[aria-pressed=false]~*{opacity:.45}
+@media (max-width:699.9px){.vknoepfe .knopf{flex:1 1 100%}}

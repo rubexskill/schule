@@ -15,7 +15,8 @@ export async function oeffneTon({ beiTon, beiLaut, beiStimme }) {
     throw new TonFehler(e.name === 'NotAllowedError' ? 'Das Mikrofon ist gesperrt. Erlaub es in den iPad-Einstellungen unter Apps › Safari › Mikrofon und starte die App neu.' : e.name === 'NotFoundError' ? 'Kein Mikrofon gefunden.' : 'Das Mikrofon lässt sich gerade nicht benutzen. Läuft noch ein Anruf?');
   }
   try {
-    await wach;
+    // Nach dem Erlauben des Mikrofons darf der Ton auch ohne neues Antippen laufen.
+    await Promise.race([wach, ctx.resume(), new Promise(ok => setTimeout(ok, 1200))]);
     await ctx.audioWorklet.addModule(new URL('ton-werk.js', import.meta.url));
   } catch { strom.getTracks().forEach(t => t.stop()); ctx.close(); throw new TonFehler('Der Ton ließ sich nicht starten. Lade die App neu.'); }
   const quelle = ctx.createMediaStreamSource(strom), mikro = new AudioWorkletNode(ctx, 'mikro', { numberOfOutputs: 0 }), stimme = new AudioWorkletNode(ctx, 'stimme', { numberOfInputs: 0, outputChannelCount: [1] });
