@@ -276,3 +276,18 @@ textarea.eingabe{resize:none;line-height:1.4;min-height:96px}
 .themazeile{padding:4px 12px 4px 6px!important;gap:4px!important}.themazeile textarea{flex:1;min-width:0;min-height:44px;padding:10px 0;line-height:24px;resize:none;overflow:hidden;border:0;background:none;font-size:17px;outline:none;-webkit-appearance:none;appearance:none;caret-color:var(--blau)}
 .themazeile .haken{flex:none}.themazeile .haken[aria-pressed=false]~*{opacity:.45}
 @media (max-width:699.9px){.vknoepfe .knopf{flex:1 1 100%}}
+
+/* ── Vokabeltrainer ─────────────────────────────────── */
+.paar{padding:0 4px 0 16px!important;gap:10px!important}.paar input{flex:1 1 0;min-width:0;height:48px;border:0;background:none;font-size:17px;outline:none;-webkit-appearance:none;appearance:none;caret-color:var(--blau)}.paar input+input{border-left:1px solid rgba(255,255,255,.1);padding-left:12px;border-radius:0}
+.wegx{width:44px;height:44px;display:grid;place-items:center;color:var(--grau3);flex:none}.wegx svg{width:14px;height:14px}
+.wortkarte{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;min-height:13rem;padding:24px 20px;border-radius:24px;background:var(--karte2);width:100%;flex:none;transition:background .25s}
+.wortkarte small{color:var(--grau);font-size:14px;font-weight:500}.wortkarte b{font-size:28px;font-weight:700;letter-spacing:-.015em;line-height:1.2;overflow-wrap:break-word;max-width:100%}
+.wortkarte span{font-size:24px;line-height:1.25;min-height:1.25em;color:#8FC7FF;overflow-wrap:break-word;max-width:100%}.wortkarte em{font-style:normal;font-size:15px;min-height:1.4em;color:var(--grau2)}
+.wortkarte[data-u=gut]{background:rgba(48,209,88,.18)}.wortkarte[data-u=gut] em{color:#5EE07F}.wortkarte[data-u=schlecht]{background:rgba(255,69,58,.16)}
+.tippzeile[hidden]{display:none}.tippzeile .eingabe{text-align:center;font-size:20px}
+.vwahl{display:flex;flex-direction:column;gap:8px}.vwahl .auswahl{display:grid;grid-template-columns:repeat(3,1fr)}.vwahl .auswahl button{padding:0 6px;font-size:15px}
+.paar input{text-overflow:ellipsis}
+@media (max-width:699.9px){.paar input{font-size:16px}}
+/* Mit offener Tastatur muss alles darüber passen: Die Richtung stellt man ohne Tastatur um. */
+@media (any-pointer:coarse){.abfrage:has([data-feld]:focus) [data-richtung]{display:none}.abfrage:has([data-feld]:focus) .wortkarte{min-height:9.5rem;padding:14px 16px}}
+.geschafft{text-align:center;padding:28px 0 20px}.geschafft b{font-size:40px;font-weight:700;letter-spacing:-.02em}.geschafft p{color:var(--grau);font-size:17px;margin-top:4px}

@@ -135,3 +135,9 @@
 @media (max-width:699.9px){
   .lehrerknopf,.stunde,.mitleiste .stunde{right:.625rem;bottom:calc(var(--unten) + .625rem)}
 }
+/* Offene Seitenleiste auf schmalen Bildschirmen: Werkzeuge gehen weg, damit der Knopf zum Schließen frei bleibt. */
+@media (max-width:999.9px){
+  .mitleiste .werkzeuge{opacity:0;pointer-events:none;visibility:hidden}
+  .mitleiste .stunde{bottom:calc(var(--unten) + 4.625rem)}
+}
+@media (max-width:539.9px){.mitleiste .stunde,.mitleiste .lehrerknopf{opacity:0;pointer-events:none;visibility:hidden}}

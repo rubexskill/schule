@@ -144,7 +144,7 @@ export class Stunde {
   hoere(bytes, laut) {
     if (this.zustand !== 'spricht') this.h.beiLaut(Math.min(1, laut * 6));
     if (this.art === 'live') {
-      if (laut > .03) { if (Date.now() - (this.sprach ?? 0) > 1500 && this.neu) this.sendeBild(); this.sprach = this.aktiv = Date.now(); }
+      if (laut > .03) { if (Date.now() - (this.sprach ?? 0) > 1500 && this.neu && !this.brett.zeichnet) this.sendeBild(); this.sprach = this.aktiv = Date.now(); }
       this.leitung?.ton(bytes);
       return;
     }
@@ -162,7 +162,8 @@ export class Stunde {
   merkeAenderung() { this.neu = true; this.geaendert = this.aktiv = Date.now(); }
   tick() {
     const j = Date.now();
-    if (this.art === 'live' && this.neu && this.zustand !== 'verbindet' && j - this.zuletzt > 1000 && (j - this.geaendert > 700 || j - this.zuletzt > 4000)) this.sendeBild();
+    // Nie, solange der Stift aufliegt: Das Bild kostet kurz Rechenzeit, zwischen zwei Strichen merkt man das nicht.
+    if (this.art === 'live' && this.neu && !this.brett.zeichnet && this.zustand !== 'verbindet' && j - this.zuletzt > 1000 && (j - this.geaendert > 700 || j - this.zuletzt > 4000)) this.sendeBild();
     // Stummgeschaltet: ab und zu ein Hauch Stille, sonst legt Google nach zwei Minuten auf.
     if (this.art === 'live' && this.ton?.stumm && j - (this.stillGesendet ?? 0) > 25e3) { this.stillGesendet = j; this.leitung?.ton(new Uint8Array(3200)); }
     if (j - this.aktiv > 12 * 60e3) { this.h.melde('12 Minuten war es still, darum ist die Stunde beendet.'); this.beende(); }

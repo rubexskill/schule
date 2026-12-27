@@ -701,7 +701,13 @@ export function erstelleBrett(el, h = {}) {
     male(c, i, feld, k, dazu) {
       c.save();
       c.setTransform(k, 0, 0, k, -feld[0] * k, -feld[1] * k);
-      maleFeld(c, i, feld, k);
+      // Das fertige Seitenbild wiederverwenden, statt alle Striche neu zu malen: Sonst hakt der Stift, während der Lehrer zusieht.
+      const d = divs.get(seiten[i].id), q = d?.c ? d.c.width / BREITE : 0;
+      if (q >= k * .8) {
+        const [x, y, r, u] = [Math.max(0, feld[0]), Math.max(0, feld[1]), Math.min(BREITE, feld[2]), Math.min(HOEHE, feld[3])];
+        c.imageSmoothingQuality = 'high';
+        if (r > x && u > y) c.drawImage(d.c, x * q, y * q, (r - x) * q, (u - y) * q, x, y, r - x, u - y);
+      } else maleFeld(c, i, feld, k);
       dazu?.(c, seiten[i]);
       c.restore();
     },

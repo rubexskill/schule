@@ -138,4 +138,25 @@ test('Falscher Schlüssel und kein Schlüssel: klare Meldung statt Schleife', as
   await fertig(t);
 });
 
+test('Schreiben bleibt flüssig, während der Lehrer zusieht (volle Seite, gedrosselter Prozessor)', async () => {
+  const live = new FalschesLive(), [s] = await auf({ dichte: 2 }, live), z = await zeiger(s);
+  await s.evaluate(async () => {
+    const { T } = await import('./js/tafel.js'), { packe } = await import('./js/strich.js');
+    T.brett.setze([{ ...T.brett.seiten[0], striche: Array.from({ length: 900 }, (_, i) => ({ id: 's' + i, w: 'stift', f: 'tinte', b: 4.5, p: packe(Array.from({ length: 25 }, (_, k) => [40 + (i % 30) * 31 + k, 50 + Math.floor(i / 30) * 44 + 12 * Math.sin(k / 3 + i), .5]).flat()) })) }], { erste: true });
+  });
+  await s.click('.lehrerknopf'); await s.waitForSelector('[data-z=hoert]'); await s.waitForTimeout(500);
+  const cdp = await s.context().newCDPSession(s);
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+  const n = live.bilder.length;
+  await s.evaluate(() => import('./js/tafel.js').then(({ T }) => { const t = T.stunde, alt = t.macheBild.bind(t); window.zeiten = []; t.macheBild = async k => { if (T.brett.zeichnet) window.dabei = true; const a = performance.now(); const p = alt(k); window.zeiten.push(performance.now() - a); return p; }; }));
+  await z.stift(Array.from({ length: 160 }, (_, i) => [200 + i * 4, 500 + 40 * Math.sin(i / 6), .5]));
+  await bis(() => live.bilder.length > n, 'Bild nach dem Schreiben', 9000);
+  const t = await s.evaluate(() => window.zeiten);
+  console.log(`Bild für den Lehrer: ${t.map(x => x.toFixed(0)).join(', ')} ms bei 4-fach gedrosseltem Prozessor`);
+  // Entscheidend: nie ein Bild, während der Stift aufliegt. Die Dauer ist hier zu hoch, weil im Test der Prozessor malt und nicht der Grafikchip.
+  assert.equal(await s.evaluate(() => window.dabei ?? false), false);
+  assert.ok(Math.max(...t) < 400, 'Das Bild dauert zu lange: ' + t);
+  await fertig(s);
+});
+
 describe('Lehrer', { concurrency: 2 }, () => { for (const [n, f] of liste) einzeln(n, { timeout: 45e3 }, f); });
