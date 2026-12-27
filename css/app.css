@@ -147,6 +147,7 @@ svg{display:block}
 .gzl .links{flex:1;min-width:0;overflow-wrap:anywhere}
 .gzl .links small,.gzl>small{display:block;color:var(--grau3);font-size:13px;margin-top:1px;line-height:1.35}
 .gzl i.punkt{width:10px;height:10px;border-radius:99px;flex:none}
+.gzl .rechts{flex:none;color:var(--grau3);white-space:nowrap}
 .gzl .kreis{width:24px;height:24px}
 .gzl .kreis svg{width:14px;height:14px}
 .gzl .hakfeld{min-width:44px;min-height:44px;display:grid;place-items:center;margin-left:-10px;flex:none}

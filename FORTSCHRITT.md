@@ -19,7 +19,7 @@ Zum Weitermachen reicht: „mach weiter“. Dann `GESCHMACK.md` und diese Datei 
 ## So richtest du alles ein
 **1. App einschalten (einmal)**
 1. Öffne [die Pages-Einstellungen](https://github.com/rubexskill/schule/settings/pages).
-2. Bei „Source“ steht „Deploy from a branch“. Wähl darunter den Zweig `claude/magical-archimedes-1uzw1s` und `/ (root)`, dann „Save“. Ist die App später auf `main`, stell hier `main` ein.
+2. Bei „Source“ „Deploy from a branch“ lassen. Darunter bei „Branch“ statt „None“ `main` wählen, daneben `/ (root)`, dann „Save“.
 3. Warte zwei Minuten und öffne den App-Link auf dem iPad in Safari.
 4. Teilen-Knopf → „Zum Home-Bildschirm“. Danach die App **immer von dort** öffnen: Safari und Home-Bildschirm merken sich Schlüssel getrennt.
 
@@ -39,6 +39,20 @@ Zum Weitermachen reicht: „mach weiter“. Dann `GESCHMACK.md` und diese Datei 
 3. Unten rechts auf den Lehrer-Knopf, Mikrofon erlauben, losreden.
 4. Mit dem X beenden. Es kommt eine kurze Zusammenfassung, „Übernehmen“ trägt den Lernstand ein.
 
+## So werden Live-Anfragen gezählt (Version 8)
+**Zu sehen:** am Lehrer-Knopf („noch 17 live“, auf kleinen Bildschirmen nur die Zahl) und in den Einstellungen unter „KI-Lehrer“.
+
+**So zählt die App:**
+- Google verrät der App nicht, wie viel übrig ist. Sie zählt selbst: **20 minus alle Live-Verbindungen von heute.**
+- Eine Stunde starten = 1 Verbindung. Reißt das Netz ab oder wechselt Google die Verbindung (bei langen Stunden), ist das Wiederverbinden wieder 1.
+- Lehnt Google die Verbindung ab, zählt sie nicht. Meldet Google das Tageslimit, steht der Zähler auf 0, egal was die App gezählt hat.
+- Alle Geräte zählen zusammen, sobald sie sich abgeglichen haben. Neu geht es um Mitternacht in Kalifornien los, bei uns meist 9 Uhr.
+- Nicht dabei: Fotos lesen, Auswertung, Gespräche ohne Live. Das sind andere Modelle mit eigenem Limit. Auch nicht dabei: was du mit demselben Google-Projekt außerhalb der App machst.
+
+**Was unsicher ist:** Google nennt 20 Anfragen am Tag und 5 pro Minute ([Limits](https://aistudio.google.com/docs/rate-limits)), schreibt aber nicht, was bei Live eine Anfrage ist. Für Verbindungen spricht [ein Bericht im Google-Forum](https://discuss.ai.google.dev/t/184631): 3 bis 5 Anrufe pro Minute, je eine Verbindung, und Google zeigte höchstens 7 Anfragen pro Minute. Das ist ein Hinweis, kein Beweis. Zählt Google jede Antwort, ist das Limit viel früher erreicht, als der Zähler sagt.
+
+**So prüfst du es (2 Minuten):** Führ ein Gespräch mit etwa 10 Antworten. In den Einstellungen steht dann z. B. „1 Verbindung, 10 Antworten“. Vergleich das mit „RPD“ bei `gemini-live-1` in [AI Studio](https://aistudio.google.com/rate-limit). Steht dort 1, stimmt der Zähler. Steht dort etwa 10, sag mir Bescheid, dann stelle ich ihn auf Antworten um.
+
 ## Was noch fehlt oder ungeprüft ist
 - **Nie mit echtem Gemini-Schlüssel gelaufen.** Alle Gespräche, das Lesen von Fotos und Aufnahmen sind nur gegen eine nachgebaute Gegenstelle getestet. Beim ersten echten Versuch kann etwas haken.
 - **Nie auf echtem iPad, iPhone oder mit echtem Pencil getestet**, nur in Chromium mit nachgeahmtem Stift. Safari kann sich bei Mikrofon, Ton und Tastatur anders verhalten. Bitte zuerst prüfen: Stiftgefühl, Handballen, ob der Lehrer zu hören ist.
@@ -47,11 +61,10 @@ Zum Weitermachen reicht: „mach weiter“. Dann `GESCHMACK.md` und diese Datei 
 - Bei der Aufnahme kommt die Mitschrift nur von den Stellen, die mit der Arbeit zu tun haben, nicht vom ganzen Unterricht.
 
 ## Fragen an Ruben
-1. **Soll die App auf `main`?** Ich durfte nur auf meinen Zweig pushen. Sag „auf main bringen“, dann mache ich es.
-2. **Zählt Google 20 Gespräche oder 20 Antworten am Tag?** Schau nach dem ersten Gespräch in [AI Studio unter „Usage“](https://aistudio.google.com/usage), wie viele Anfragen es waren. Sind es Antworten, stelle ich die App auf „ohne Live“ als Normalfall um.
-3. **Dashboard verlinken?** Hausaufgaben und Klausuren dort sollen auf `#hausaufgabe=<id>` und `#klausur=<id>` zeigen. Das ist eine Änderung in `steuerzentrale`, dort durfte ich hier nicht schreiben.
-4. **Unterricht aufnehmen:** Heimlich aufnehmen ist in Deutschland verboten. Frag vorher deine Lehrkraft.
-5. Geografie ist ausgeblendet, bis du es in den Einstellungen anschaltest. Passt das?
+1. **Zählt Google Gespräche oder Antworten?** Mach nach dem ersten Gespräch den Vergleich unter „So werden Live-Anfragen gezählt“ und sag mir das Ergebnis.
+2. **Dashboard verlinken?** Hausaufgaben und Klausuren dort sollen auf `#hausaufgabe=<id>` und `#klausur=<id>` zeigen. Das ist eine Änderung in `steuerzentrale`, dort durfte ich hier nicht schreiben.
+3. **Unterricht aufnehmen:** Heimlich aufnehmen ist in Deutschland verboten. Frag vorher deine Lehrkraft.
+4. Geografie ist ausgeblendet, bis du es in den Einstellungen anschaltest. Passt das?
 
 ## Gemini kostenlos: geprüft am 27.12.2026 (offizielle Google-Seiten)
 **Ja, die Live API geht in der kostenlosen Stufe.** Modell `gemini-live-1` (seit 16.12.2026), Ein- und Ausgabe „Free of charge“.

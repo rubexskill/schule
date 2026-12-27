@@ -6,6 +6,7 @@ import { zustand, beiZustand, gleicheAlles, pruefeSchluessel, fehlerText } from 
 import { wannWar, uhr } from './zeit.js';
 import { aktionen } from './akt.js';
 import { blatt, meldung } from './blatt.js';
+import { liveHeute } from './zaehler.js';
 import { FAECHER, sichtbar, zeigeFach } from './faecher.js';
 import { VERSION } from './version.js';
 import { masseText } from './hoehe.js';
@@ -16,6 +17,7 @@ export const STIMMEN = [['Kore', 'Kore'], ['Aoede', 'Aoede'], ['Leda', 'Leda'], 
 
 const stand = () => { const z = zustand.zeit && new Date(zustand.zeit), w = z ? (wannWar(z) === 'heute' ? uhr(z) : wannWar(z)) : ''; return { aus: '', laeuft: 'Gleicht ab …', gut: `Abgeglichen ${w}`, offline: 'Offline', fehler: zustand.text }[zustand.art]; };
 
+const zahl = (n, eins, viele) => `${n} ${n === 1 ? eins : viele}`;
 let offen = null;
 beiZustand(() => offen?.sanft());
 aktionen.einstellungen = () => {
@@ -23,7 +25,7 @@ aktionen.einstellungen = () => {
   offen = blatt({
     titel: 'Einstellungen', dateien: [ANSICHT], beimZu: () => { offen = null; },
     inhalt: () => {
-      const da = !!schluessel(), g = !!geraet.hole('gemini'), geteilt = da && !geraet.hole('token'), A = hole(ANSICHT).ansicht;
+      const da = !!schluessel(), g = !!geraet.hole('gemini'), geteilt = da && !geraet.hole('token'), A = hole(ANSICHT).ansicht, L = liveHeute();
       return html`<h3>Verbindung zur Zentrale</h3>
         ${da ? html`<div class="gruppe"><div class="gzl"><span class="links">Verbunden<small>${stand()}${geteilt ? ' · Schlüssel vom Dashboard' : ''}</small></span></div>
             <button class="gzl" data-jetzt><span class="links blautext">Jetzt abgleichen</span></button>
@@ -35,6 +37,7 @@ aktionen.einstellungen = () => {
             <p class="hinweis">Du kannst denselben Schlüssel wie im Dashboard nehmen.</p></form>`}
         <h3>KI-Lehrer (Gemini)</h3>
         ${g ? html`<div class="gruppe"><div class="gzl"><span class="links">Schlüssel eingetragen<small>${hinweisGemini()}</small></span></div>
+            ${geraet.hole('ohneLive') ? '' : html`<div class="gzl" data-live><span class="links">Live heute<small>${zahl(L.verbindungen, 'Verbindung', 'Verbindungen')}, ${zahl(L.antworten, 'Antwort', 'Antworten')} · neu ab ${uhr(new Date(L.neuAb))}</small></span><span class="rechts">noch ${L.rest} von ${L.von}</span></div>`}
             <button class="gzl" data-gtest><span class="links blautext">Verbindung testen</span></button>
             <button class="gzl" data-graus><span class="links rottext">Gemini-Schlüssel entfernen</span></button></div>`
         : html`<form data-gemini class="schluesselform"><p class="hinweis">1. Tipp auf „Schlüssel holen“ und melde dich mit deinem Google-Konto an.<br>2. Tipp auf „Create API key“ und kopier den Schlüssel.<br>3. Hier einfügen. Kein Abrechnungskonto verknüpfen, dann bleibt es kostenlos.</p>

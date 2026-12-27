@@ -2,6 +2,7 @@
 import { alsBase64, vonBase64 } from './hilfe.js';
 import { KiFehler, LimitFehler, sperre, tagesende } from './gemini.js';
 import { geraet } from './speicher.js';
+import { zaehle, teileMit } from './zaehler.js';
 
 const ADRESSE = 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent';
 const WARTEN = [400, 1500, 4000, 8000];
@@ -32,7 +33,7 @@ export class Leitung {
     ws.onclose = e => { clearTimeout(uhr); if (this.ws === ws) this.getrennt(e.code, e.reason); };
   }
   nimm(m) {
-    if (m.setupComplete) { const wieder = this.warBereit; this.offen = this.warBereit = true; this.versuch = 0; this.seit = Date.now(); this.h.beiBereit(wieder, !!this.faden); return; }
+    if (m.setupComplete) { const wieder = this.warBereit; this.offen = this.warBereit = true; this.versuch = 0; this.seit = Date.now(); zaehle('verbindungen'); this.h.beiBereit(wieder, !!this.faden); return; }
     const r = m.sessionResumptionUpdate;
     if (r?.resumable && r.newHandle) this.faden = r.newHandle;
     if (m.goAway) this.wechsle();                       // Google beendet gleich die Verbindung: vorher selbst neu verbinden
@@ -44,6 +45,7 @@ export class Leitung {
     if (s.inputTranscription?.text) this.h.beiText('schueler', s.inputTranscription.text);
     for (const p of s.modelTurn?.parts ?? []) if (p.inlineData?.data && /^audio\//.test(p.inlineData.mimeType ?? 'audio/')) this.h.beiTon(vonBase64(p.inlineData.data));
     if (s.outputTranscription?.text) this.h.beiText('lehrer', s.outputTranscription.text);
+    if (s.turnComplete && s.interactionStatus !== 'IN_PROGRESS') zaehle('antworten');
     if (s.turnComplete) this.h.beiFertig(s.interactionStatus === 'IN_PROGRESS');
   }
   wechsle() { const alt = this.ws; this.offen = false; this.ws = null; try { alt?.close(1000); } catch { /* schon zu */ } this.h.beiWeg?.(); this.verbinde(); }
@@ -67,12 +69,12 @@ export class Leitung {
     this.h.beiWeg?.();
     setTimeout(() => this.verbinde(), WARTEN[this.versuch++]);
   }
-  ende(fehler) { this.zu = true; this.h.beiEnde(fehler); }
+  ende(fehler) { this.zu = true; teileMit(); this.h.beiEnde(fehler); }
   sende(o) { if (this.offen && this.ws?.readyState === 1) { this.ws.send(JSON.stringify(o)); return true; } return false; }
   ton(bytes) { return this.sende({ realtimeInput: { audio: { data: alsBase64(bytes), mimeType: 'audio/pcm;rate=16000' } } }); }
   bild(base64) { return this.sende({ realtimeInput: { video: { data: base64, mimeType: 'image/jpeg' } } }); }
   text(text) { return this.sende({ realtimeInput: { text } }); }
   pause() { return this.sende({ realtimeInput: { audioStreamEnd: true } }); }
   antworte(aufruf, antwort, wann) { return this.sende({ toolResponse: { functionResponses: [{ id: aufruf.id, name: aufruf.name, response: antwort, ...(wann && { scheduling: wann }) }] } }); }
-  schliesse() { this.zu = true; this.offen = false; try { this.ws?.close(1000); } catch { /* schon zu */ } this.ws = null; }
+  schliesse() { if (!this.zu) teileMit(); this.zu = true; this.offen = false; try { this.ws?.close(1000); } catch { /* schon zu */ } this.ws = null; }
 }

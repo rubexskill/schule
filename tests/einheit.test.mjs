@@ -91,6 +91,15 @@ test('Terme: rechnet richtig und nimmt nichts Fremdes an', () => {
   assert.doesNotMatch(graphSvg({ funktionen: [{ term: 'tan(x)' }, { term: 'ln(x)' }] }), /NaN|Infinity/);
 });
 
+test('Live-Zähler: Googles Tag beginnt um Mitternacht in Kalifornien', async () => {
+  const { googleTag } = await import('../js/zaehler.js'), { tagesende } = await import('../js/gemini.js');
+  assert.equal(googleTag(Date.UTC(2026, 11, 28, 7, 59)), '2026-12-27');
+  assert.equal(googleTag(Date.UTC(2026, 11, 28, 8, 0)), '2026-12-28');
+  assert.equal(googleTag(Date.UTC(2027, 6, 1, 7, 0)), '2027-07-01');       // Sommerzeit
+  assert.equal(tagesende(Date.UTC(2026, 11, 28, 7, 30)), Date.UTC(2026, 11, 28, 8, 0));
+  assert.equal(tagesende(Date.UTC(2026, 11, 28, 7, 30, 12, 345)), Date.UTC(2026, 11, 28, 8, 0));
+});
+
 test('Kein Schlüssel im Code', () => {
   for (const d of alleDateien().filter(d => /\.(js|mjs|html|md|json|css)$/.test(d) && !d.startsWith('vendor'))) assert.doesNotMatch(fs.readFileSync(path.join(W, d), 'utf8'), /AIza[\w-]{20,}|github_pat_\w{20,}|ghp_\w{20,}/, d);
 });

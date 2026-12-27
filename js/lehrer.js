@@ -4,6 +4,8 @@ import { erstelleSchrift, ladeKatex } from './schrift.js';
 import { hatSchluessel } from './gemini.js';
 import { meldung, menue } from './blatt.js';
 import { aktionen } from './akt.js';
+import { liveHeute } from './zaehler.js';
+import { ANSICHT, beiAenderung, geraet } from './speicher.js';
 
 const TEXTE = { verbindet: 'Verbindet …', hoert: 'Hört zu', denkt: 'Denkt nach', spricht: 'Spricht' };
 
@@ -25,7 +27,10 @@ export function richteEin(T, el) {
   T.mehrPunkte = [{ icon: ICON.auge, text: () => (schrift.sichtbar ? 'Lehrer-Schrift ausblenden' : 'Lehrer-Schrift zeigen'), tu: () => schrift.zeige(!schrift.sichtbar) }];
 
   function zeichneLeiste() {
-    if (!stunde) return zeige(leiste, html`<button class="schwebt lehrerknopf" data-l="start" aria-label="Lehrer starten">${ICON.hut}<span>Lehrer</span></button>`);
+    if (!stunde) {
+      const zeigRest = hatSchluessel() && !geraet.hole('ohneLive'), { rest } = liveHeute();
+      return zeige(leiste, html`<button class="schwebt lehrerknopf" data-l="start" aria-label="${zeigRest ? `Lehrer starten, heute noch ${rest} live` : 'Lehrer starten'}">${ICON.hut}<span>Lehrer${zeigRest ? html`<small>noch ${rest} live</small>` : ''}</span>${zeigRest ? html`<b class="lrest ${rest < 4 ? 'knapp' : ''}">${rest}</b>` : ''}</button>`);
+    }
     const z = stunde.zustand, stumm = !!stunde.ton?.stumm;
     zeige(leiste, html`<div class="schwebt stunde ${klein ? 'klein' : ''}" data-z="${stumm && z === 'hoert' ? 'stumm' : z}" role="group" aria-label="Laufende Stunde">
       <button class="orb" data-l="orb" aria-label="${z === 'spricht' ? 'Unterbrechen' : 'Schau aufs Whiteboard'}"><i></i></button>
@@ -69,7 +74,8 @@ export function richteEin(T, el) {
   let weg = 0;
   const sicht = () => { if (document.hidden) { stunde?.sichere(); weg = setTimeout(() => stunde?.beende(), 90e3); } else { clearTimeout(weg); stunde?.haltWach(); } };
   document.addEventListener('visibilitychange', sicht);
-  T.schliesse = () => { T.geht = true; document.removeEventListener('visibilitychange', sicht); stunde?.beende(); };
+  const ab = beiAenderung(pfad => { if (pfad === ANSICHT && !stunde) zeichneLeiste(); });
+  T.schliesse = () => { T.geht = true; ab(); document.removeEventListener('visibilitychange', sicht); stunde?.beende(); };
   Object.defineProperty(T, 'stunde', { get: () => stunde });
   zeichneLeiste();
   if (T.w.session) { history.replaceState(null, '', location.hash.replace(/&session(=[^&]*)?/, '')); starte(); }

@@ -18,7 +18,7 @@ export function leer(pfad) {
   if (pfad === SCHULE) return { lehrer: {}, hausaufgaben: [], klausuren: [] };
   if (pfad === POOL) return { aufgaben: [] };
   if (pfad === PLAN) return { bloecke: [] };
-  if (pfad === ANSICHT) return { ansicht: {} };
+  if (pfad === ANSICHT) return { ansicht: {}, liveZaehler: [] };
   if (pfad === VOKABELN) return { listen: [], vokabeln: [] };
   if (istTafel(pfad)) return { seiten: [] };
   return { letzteArbeit: {}, eintraege: [], tafeln: [], vorbereitungen: [] };

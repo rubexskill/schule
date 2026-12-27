@@ -115,6 +115,10 @@
 /* ── Lehrer-Knopf und laufende Stunde ───────────────── */
 .lehrerknopf{right:max(1rem,env(safe-area-inset-right));bottom:calc(var(--unten) + .875rem);height:3.25rem;padding:0 1.25rem 0 1rem;display:flex;align-items:center;gap:.625rem;font-size:1.0625rem;font-weight:650;background:linear-gradient(135deg,#0B9C8A,#0A7E9E);border-color:rgba(255,255,255,.22);color:#fff}
 .lehrerknopf svg{width:1.5rem;height:1.5rem}
+.lehrerknopf span{line-height:1.15;text-align:left}.lehrerknopf small{display:block;font-size:.75rem;font-weight:550;opacity:.85;white-space:nowrap}
+/* Zahl an der Ecke, wenn nur das Symbol Platz hat */
+.lrest{display:none;position:absolute;top:-.3125rem;right:-.3125rem;min-width:1.375rem;height:1.375rem;padding:0 .3125rem;border-radius:.6875rem;background:#1C1C1E;border:1px solid rgba(255,255,255,.3);font-size:.75rem;font-weight:650;line-height:1.25rem;text-align:center}
+.lrest.knapp{background:#FF9F0A;color:#000}
 .lehrerknopf.laedt{animation:puls .7s infinite alternate}
 .stunde{right:max(1rem,env(safe-area-inset-right));bottom:calc(var(--unten) + .875rem);height:3.25rem;display:flex;align-items:center;padding:0 .3125rem 0 .25rem;animation:auf .35s var(--weich)}
 @keyframes auf{from{opacity:0;transform:scale(.9)}}
@@ -127,11 +131,11 @@
 .schreibt .stunde{opacity:.5}
 /* Wo unten nicht genug Platz ist, rückt die laufende Stunde über die Werkzeuge. */
 @media (max-width:1139.9px){
-  .lehrerknopf{width:3.25rem;padding:0;justify-content:center}.lehrerknopf span{display:none}
+  .lehrerknopf{width:3.25rem;padding:0;justify-content:center}.lehrerknopf span{display:none}.lrest{display:block}
   .stunde{bottom:calc(var(--unten) + 4.625rem)}
 }
 .mitleiste .stunde{bottom:calc(var(--unten) + 4.625rem)}
-.mitleiste .lehrerknopf{width:3.25rem;padding:0;justify-content:center}.mitleiste .lehrerknopf span{display:none}
+.mitleiste .lehrerknopf{width:3.25rem;padding:0;justify-content:center}.mitleiste .lehrerknopf span{display:none}.mitleiste .lrest{display:block}
 @media (max-width:699.9px){
   .lehrerknopf,.stunde,.mitleiste .stunde{right:.625rem;bottom:calc(var(--unten) + .625rem)}
 }

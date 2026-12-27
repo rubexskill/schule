@@ -86,11 +86,32 @@ test('Verbindung reißt ab: gleicher Faden, keine neue Begrüßung', async () =>
   await s.waitForTimeout(300);
   assert.equal(live.texte.length, 1);
   await s.waitForSelector('[data-z=hoert]');
+  // Zähler: jede Verbindung zählt, Antworten laufen nur mit
+  live.sprich('Eins.'); live.sprich('Zwei.');
+  const zaehler = () => s.evaluate(() => import('./js/zaehler.js').then(m => m.liveHeute()));
+  await bis(async () => (await zaehler()).antworten === 2, 'Antworten gezählt');
+  assert.deepEqual((({ rest, von, verbindungen }) => ({ rest, von, verbindungen }))(await zaehler()), { rest: 17, von: 20, verbindungen: 3 });
+  await s.click('[data-l=ende]');
+  await s.waitForSelector('.lehrerknopf >> text=noch 17 live');
+  // Ein anderes Gerät hat heute auch 14 gebraucht, der Eintrag von gestern zählt nicht
+  await s.evaluate(async () => {
+    const [S, Z] = await Promise.all([import('./js/speicher.js'), import('./js/zaehler.js')]);
+    S.speichereAlle(S.ANSICHT, 'liveZaehler', [{ id: 'iphone', tag: Z.googleTag(), verbindungen: 14, antworten: 5 }, { id: 'alt', tag: Z.googleTag(Date.now() - 864e5), verbindungen: 9, antworten: 9 }]);
+  });
+  await s.waitForSelector('.lehrerknopf >> text=noch 3 live');
+  assert.deepEqual(await s.evaluate(() => import('./js/speicher.js').then(S => { const l = S.hole(S.ANSICHT).liveZaehler, m = l.find(e => /^geraet-/.test(e.id)); return [l.length, m.verbindungen, m.antworten]; })), [3, 3, 2]);
+  await s.click('.lehrerknopf');
+  await bis(() => live.aufbau.length === 4, 'neue Stunde');
+  await s.waitForSelector('[data-z=hoert]');
   // Zumachen beendet alles
   await s.evaluate(() => { location.hash = '#fach=physik'; });
   await s.waitForSelector('.lehrerknopf', { state: 'detached' });
   const n = live.ton; await s.waitForTimeout(400);
   assert.ok(live.ton - n < 4, 'Mikrofon läuft weiter');
+  // In den Einstellungen steht dasselbe, beide Geräte zusammen
+  await s.evaluate(() => { location.hash = ''; });
+  await s.click('[data-akt=einstellungen]');
+  assert.match(await s.locator('[data-live]').innerText(), /18 Verbindungen, 7 Antworten · neu ab \d+:00\s+noch 2 von 20/);
   await fertig(s);
 });
 
@@ -103,6 +124,9 @@ test('Live-Limit: geht ohne Live weiter, ist auch das voll, kommt eine klare Mel
   await s.evaluate(() => { window.gesagt = []; speechSynthesis.speak = u => { if (u.text) window.gesagt.push(u.text); setTimeout(() => u.onend?.(), 20); }; });
   await s.click('.lehrerknopf');
   await s.waitForSelector('text=Live-Limit erreicht');
+  // Eine abgelehnte Verbindung zählt nicht. Erst wenn Google bis morgen sperrt, steht der Zähler auf 0.
+  const rest = () => s.evaluate(() => import('./js/zaehler.js').then(m => m.liveHeute().rest));
+  assert.equal(await rest(), 20);
   await s.waitForSelector('.l-formel');
   assert.deepEqual(await s.evaluate(() => window.gesagt), ['Schau, der Exponent kommt nach vorne.']);
   // Das künstliche Mikrofon piept: Das zählt als Sprechen, danach geht Ton + Bild raus.
@@ -116,6 +140,8 @@ test('Live-Limit: geht ohne Live weiter, ist auch das voll, kommt eine klare Mel
   await s.evaluate(() => import('./js/tafel.js').then(m => { const t = m.T.stunde; if (!t.laeuft) t.frageErsatz(null, 'x'); }));
   await s.waitForSelector('.lehrerknopf');
   await s.waitForSelector('text=/kommt später von selbst|geht es weiter/');
+  await s.evaluate(() => Promise.all([import('./js/gemini.js')]).then(([g]) => g.sperre('gemini-live-1', g.tagesende())));
+  assert.equal(await rest(), 0);
   // Gesichert für später, und beim nächsten Öffnen nachgeholt
   assert.equal(await s.evaluate(() => import('./js/speicher.js').then(m => m.lager('sitzungen').namen()).then(n => n.length)), 1);
   const alles = JSON.stringify(k.anfragen.map(x => x.daten));

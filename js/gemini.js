@@ -27,7 +27,7 @@ const abWann = bis => { const d = new Date(bis); return bis - Date.now() < 90e3 
 /** Google setzt die Tageslimits um Mitternacht in Kalifornien zurück (bei uns meist 9 Uhr). */
 export function tagesende(jetzt = Date.now()) {
   const t = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hourCycle: 'h23', hour: 'numeric', minute: 'numeric', second: 'numeric' }).formatToParts(jetzt).map(p => [p.type, Number(p.value)]));
-  return Math.ceil((jetzt + (86400 - t.hour * 3600 - t.minute * 60 - t.second) * 1000) / 60e3) * 60e3;
+  return Math.ceil((jetzt - jetzt % 1000 + (86400 - t.hour * 3600 - t.minute * 60 - t.second) * 1000) / 60e3) * 60e3;
 }
 const sperren = () => Object.fromEntries(Object.entries(geraet.hole('sperren', {})).filter(([, t]) => t > Date.now()));
 export const sperre = (modell, bis) => geraet.setze('sperren', { ...sperren(), [modell]: bis });
