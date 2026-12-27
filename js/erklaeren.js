@@ -16,7 +16,7 @@ import { geh, liesWeg } from './weg.js';
 import { rolle } from './rand.js';
 
 const app = $('#app');
-let steht = '', waechter = null, bereit = false;
+let steht = '', waechter = null, endeW = null, bereit = false;
 const lage = (w = liesWeg()) => { const themen = themenMitStand(w.fach, w.klausur), i = themen.findIndex(t => t.id === w.thema), t = themen[i]; return { w, fach: w.fach, id: w.klausur, themen, t, nach: themen.slice(i + 1).find(n => erklaerungZu(w.fach, n)), e: t && erklaerungZu(w.fach, t) }; };
 export const erklaerungsWeg = (fach, id, t, art = 'arbeit') => `fach=${fach}&erklaerung=${encodeURIComponent(t.id)}&k=${encodeURIComponent(id)}${art === 'test' ? '&test' : ''}`;
 
@@ -27,7 +27,7 @@ export function betritt(w) {
   ladeErklaerungen(w.fach).finally(neu);
   if (!bereit) ladeKatex().catch(() => {}).finally(() => { bereit = true; neu(); });
 }
-export function weg() { waechter?.disconnect(); merkeOrt(); steht = ''; }
+export function weg() { waechter?.disconnect(); endeW?.disconnect(); merkeOrt(); steht = ''; }
 beiErklaerungen(fach => { const w = liesWeg(); if (w.seite === 'erklaeren' && w.fach === fach) zeichne($('#seite'), w); });
 
 /** Wo er zuletzt gelesen hat: Beim Zurückkommen steht dieselbe Stelle da, auch nach einem Neustart. */
@@ -72,9 +72,11 @@ export function zeichne(el, w) {
   const ort = geraet.hole('leseort', {})?.[t.id];
   if (ort && text.children[ort]) requestAnimationFrame(() => { const z = text.children[ort]; if (z) app.scrollTop += z.getBoundingClientRect().top - app.getBoundingClientRect().top - 90; });
   // Bis zum Ende gelesen: Ab jetzt schlägt die App „Üben“ vor
-  waechter?.disconnect();
-  waechter = new IntersectionObserver(l => { for (const x of l) if (x.target.matches('.eende')) { if (x.isIntersecting) merkeGelesen(w.fach, id, t.titel); } else if (x.isIntersecting) for (const b of $$('.everz button', el)) b.setAttribute('aria-current', b.dataset.kap === x.target.dataset.kapitel); }, { root: app, rootMargin: '-10% 0px -55% 0px' });
-  for (const h of [...$$('h2', text), $('.eende', el)]) waechter.observe(h);
+  waechter?.disconnect(); endeW?.disconnect();
+  endeW = new IntersectionObserver(l => { if (l.some(x => x.isIntersecting)) { endeW.disconnect(); merkeGelesen(w.fach, id, t.titel); } }, { root: app });
+  endeW.observe($('.eende', el));
+  waechter = new IntersectionObserver(l => { for (const x of l) if (x.isIntersecting) for (const b of $$('.everz button', el)) b.setAttribute('aria-current', b.dataset.kap === x.target.dataset.kapitel); }, { root: app, rootMargin: '-10% 0px -55% 0px' });
+  for (const h of $$('h2', text)) waechter.observe(h);
 }
 addEventListener('masse', () => { const t = $('.etext'); if (t) passeEin(t, .82); });
 let breit = 0;

@@ -80,13 +80,13 @@ describe('Erklärungen', { concurrency: 3 }, () => {
     assert.equal(k.anfragen.length, 0);
     // Neue Fassung aus der Zentrale kommt an, auch unter demselben Namen
     g.dateien[MD] = text('Zweite Fassung.'); await syn(s); await s.evaluate(() => import('./js/erklaerungen.js').then(m => m.ladeErklaerungen('physik')));
-    await s.waitForSelector('.etext >> text=Zweite Fassung'); 
+    await s.waitForSelector('.etext >> text=Zweite Fassung', { state: 'attached' });
     // Bis zum Ende gelesen → Üben ist dran. Kein Lernstand.
     await s.evaluate(() => { const a = document.querySelector('#app'); a.scrollTop = a.scrollHeight; });
     await bis(s, () => import('./js/speicher.js').then(m => !!m.hole('schule-daten/physik/index.json').vorbereitungen[0].themen[0].gelesen));
     assert.equal(await s.evaluate(() => import('./js/speicher.js').then(m => m.hole('schule-daten/physik/index.json').vorbereitungen[0].themen[0].stand)), null);
     // Offline neu gestartet: Die Erklärung liegt im Gerät, an derselben Stelle
-    g.aus = true; await s.reload(); await s.waitForSelector('.etext >> text=Zweite Fassung'); await s.waitForTimeout(300);
+    g.aus = true; await s.reload(); await s.waitForSelector('.etext >> text=Zweite Fassung', { state: 'attached' }); await s.waitForTimeout(300);
     assert.ok(await s.evaluate(() => document.querySelector('#app').scrollTop) > 300);
     await fertig(s);
   });
