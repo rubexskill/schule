@@ -1,0 +1,8 @@
+# Echte Schulsachen, Daten und Schlüssel bleiben draußen: Dieses Repo ist öffentlich
+lokal/
+dashboard-daten/
+schule-daten/
+node_modules/
+test-results/
+*.log
+.env*

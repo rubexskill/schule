@@ -1,0 +1,111 @@
+// Gemeinsames für die Browser-Tests: kleiner Webserver, nachgebautes GitHub und Gemini, feste Uhrzeit.
+// Es geht nie eine echte Anfrage raus und es sind nie echte Daten im Spiel.
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { createHash } from 'node:crypto';
+import { execSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const lade = () => { try { return require('playwright'); } catch { return require(path.join(execSync('npm root -g').toString().trim(), 'playwright')); } };
+export const { chromium } = lade();
+export const WURZEL = path.resolve(import.meta.dirname, '..');
+const ART = { html: 'text/html', js: 'text/javascript', mjs: 'text/javascript', css: 'text/css', json: 'application/json', png: 'image/png', woff2: 'font/woff2' };
+
+export function server(ersatz) {
+  return new Promise(ok => {
+    const s = http.createServer((q, a) => {
+      const p = path.join(WURZEL, decodeURIComponent(new URL(q.url, 'http://x').pathname).replace(/\/$/, '/index.html'));
+      if (!p.startsWith(WURZEL) || !fs.existsSync(p)) return a.writeHead(404).end();
+      a.writeHead(200, { 'Content-Type': (ART[path.extname(p).slice(1)] ?? 'text/plain') + ';charset=utf-8' }).end(ersatz?.(path.relative(WURZEL, p), p) ?? fs.readFileSync(p));
+    }).listen(0, '127.0.0.1', () => ok({ url: `http://127.0.0.1:${s.address().port}/`, zu: () => s.close() }));
+  });
+}
+
+/** GitHub im Speicher: dateien = { pfad: Text oder Buffer } */
+export class FalschesGitHub {
+  constructor(dateien = {}, { token = 'github_pat_test' } = {}) { this.dateien = { ...dateien }; this.token = token; this.schreiben = []; this.gelesen = []; }
+  sha(t) { return createHash('sha1').update(t).digest('hex'); }
+  antwort(status, daten) { return { status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(daten) }; }
+  async route(r) {
+    const q = r.request(), u = new URL(q.url());
+    if (q.method() === 'OPTIONS') return r.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } });
+    return r.fulfill(this.bearbeite(q.method(), decodeURIComponent(u.pathname), q.postDataJSON?.(), (await q.allHeaders()).authorization));
+  }
+  bearbeite(m, p, daten, auth) {
+    if (auth !== 'Bearer ' + this.token) return this.antwort(401, { message: 'Bad credentials' });
+    const rest = p.replace(/^\/repos\/[^/]+\/[^/]+/, '');
+    if (rest === '') return this.antwort(200, { private: true, permissions: { push: true } });
+    if (rest.startsWith('/git/trees/')) return this.antwort(200, { tree: Object.entries(this.dateien).map(([path, t]) => ({ path, type: 'blob', sha: this.sha(t) })) });
+    if (rest.startsWith('/git/blobs/')) {
+      const e = Object.entries(this.dateien).find(([, x]) => this.sha(x) === rest.split('/').pop());
+      if (!e) return this.antwort(404, {});
+      this.gelesen.push(e[0]);
+      return { status: 200, contentType: 'application/octet-stream', headers: { 'access-control-allow-origin': '*' }, body: e[1] };
+    }
+    const datei = rest.replace('/contents/', ''), da = this.dateien[datei];
+    if (da != null && daten.sha !== this.sha(da)) return this.antwort(409, { message: 'sha passt nicht' });
+    if (da == null && daten.sha) return this.antwort(409, { message: 'gibt es nicht' });
+    this.schreiben.push([m, datei, daten.message]);
+    if (m === 'DELETE') { delete this.dateien[datei]; return this.antwort(200, {}); }
+    const b = Buffer.from(daten.content, 'base64');
+    this.dateien[datei] = datei.endsWith('.json') ? b.toString('utf8') : b;
+    return this.antwort(200, { content: { sha: this.sha(this.dateien[datei]) } });
+  }
+  json(p) { return JSON.parse(this.dateien[p]); }
+}
+
+/** Gemini zum Nachstellen: antwort(anfrage, modell) → Objekt (wird als JSON-Text geliefert) oder { status, ... } */
+export class FalschesGemini {
+  constructor(antwort = () => ({})) { this.antwort = antwort; this.anfragen = []; this.live = []; this.beimVerbinden = null; }
+  async route(r) {
+    const q = r.request(), cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
+    if (q.method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
+    const modell = /models\/([^:?]+)/.exec(q.url())?.[1], daten = q.postDataJSON?.();
+    this.anfragen.push({ modell, daten, url: q.url() });
+    const a = await this.antwort(daten, modell, q.url());
+    if (a?.status) return r.fulfill({ status: a.status, headers: cors, json: a.json ?? {} });
+    return r.fulfill({ headers: cors, json: { candidates: [{ content: { parts: [{ text: typeof a === 'string' ? a : JSON.stringify(a) }] }, finishReason: 'STOP' }] } });
+  }
+}
+
+export async function seite(browser, url, { groesse = [1180, 820], dichte = 1, zeit, dokumente = {}, github, gemini, touch = true, token, schluessel, sw = false, vorher, rand, hash = '', geraet = {}, rechte = [] } = {}) {
+  const k = await browser.newContext({ viewport: { width: groesse[0], height: groesse[1] }, deviceScaleFactor: dichte, hasTouch: touch, isMobile: touch, locale: 'de-DE', timezoneId: 'Europe/Berlin', serviceWorkers: sw ? 'allow' : 'block', permissions: rechte });
+  const s = await k.newPage();
+  s.fehler = []; s.setDefaultTimeout(8000);
+  s.on('pageerror', e => s.fehler.push(String(e.stack ?? e)));
+  s.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) s.fehler.push(m.text()); });
+  await k.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => {
+    const u = r.request().url();
+    if (u.startsWith('https://api.github.com')) return github && !github.aus ? github.route(r) : r.abort();
+    if (u.startsWith('https://generativelanguage.googleapis.com')) return gemini ? gemini.route(r) : r.abort();
+    return r.abort();
+  });
+  await k.routeWebSocket(/generativelanguage/, ws => (gemini?.beimVerbinden ? gemini.beimVerbinden(ws) : ws.close({ code: 1008, reason: 'kein Test-Gemini' })));
+  if (zeit) await s.clock.install({ time: new Date(zeit) });
+  await s.addInitScript(({ token, schluessel, geraet }) => {
+    if (localStorage.getItem('schule.test')) return;
+    localStorage.setItem('schule.test', '1');
+    if (token) localStorage.setItem('schule.geraet.token', JSON.stringify(token));
+    if (schluessel) localStorage.setItem('schule.geraet.gemini', JSON.stringify(schluessel));
+    for (const [n, v] of Object.entries(geraet)) localStorage.setItem('schule.geraet.' + n, JSON.stringify(v));
+  }, { token, schluessel, geraet });
+  if (rand) await (await k.newCDPSession(s)).send('Emulation.setSafeAreaInsetsOverride', { insets: rand });
+  if (Object.keys(dokumente).length) {
+    // Daten vor dem Start in den Gerätespeicher legen
+    await s.goto(url + 'manifest.json');
+    await s.evaluate(d => new Promise((ok, nein) => {
+      const r = indexedDB.open('schule', 1);
+      r.onupgradeneeded = () => { for (const n of ['dokumente', 'dateien', 'sitzungen']) r.result.createObjectStore(n); };
+      r.onerror = () => nein(r.error);
+      r.onsuccess = () => { const t = r.result.transaction('dokumente', 'readwrite'); for (const [p, stand] of Object.entries(d)) t.objectStore('dokumente').put({ stand, basis: null, sha: null }, p); t.oncomplete = () => { r.result.close(); ok(); }; };
+    }), dokumente);
+  }
+  if (vorher) await vorher(s);
+  await s.goto(url + hash);
+  await s.evaluate(() => document.fonts.ready);
+  if (zeit) await s.clock.runFor(600);
+  await s.waitForTimeout(300);
+  return s;
+}
