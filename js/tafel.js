@@ -72,6 +72,7 @@ export async function oeffne(w, vorher) {
       T.leer = true;
     } else T.leer = false;
     T.brett.setze(s, { erste: true });
+    T.nachSetzen?.();
   };
   auf();
   T.brett.werkzeug({ art: W.art, ...W[W.art] });
@@ -105,10 +106,10 @@ function vonFern() {
   if (!T) return;
   if (T.brett.zeichnet) return void setTimeout(vonFern, 600);
   const fern = hole(T.pfad).seiten;
-  if (T.leer && !T.offen) { if (fern.length) { T.leer = false; T.zuletzt = fern; T.brett.setze(fern, { erste: true }); } return; }
+  if (T.leer && !T.offen) { if (fern.length) { T.leer = false; T.zuletzt = fern; T.brett.setze(fern, { erste: true }); T.nachSetzen?.(); } return; }
   const neu = T.offen ? mische({ seiten: T.zuletzt }, { seiten: T.brett.seiten }, { seiten: fern }).seiten.filter(s => !T.weg.includes(s.id)) : fern;
   T.zuletzt = fern;
-  if (neu.length) T.brett.setze(neu.toSorted((a, b) => (a.nr ?? 0) - (b.nr ?? 0)));
+  if (neu.length) { T.brett.setze(neu.toSorted((a, b) => (a.nr ?? 0) - (b.nr ?? 0))); T.nachSetzen?.(); }
 }
 
 // ── Sichern ───────────────────────────────────────────────

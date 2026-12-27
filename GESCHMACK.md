@@ -30,7 +30,14 @@ Jeder Agent liest diese Datei zuerst, danach `FORTSCHRITT.md`. Vorbild für alle
 ## Sicherheit
 - Dieses Repo ist **öffentlich**: keine Schulsachen, Noten, Termine, Schlüssel, auch nicht als Beispiel oder Bild. Tests benutzen nur `tests/platzhalter.mjs`.
 - Schulsachen liegen nur im Gerät und privat in `zentrale/schule-daten/`. Schlüssel nur im `localStorage` des Geräts.
-- **An Gemini gehen nur** Ordner-Inhalte, Whiteboard, Stimme, Fach, Themen und Datum der Arbeit. Nie Notizen, Noten, Lernstand, Tagesplan, Name oder Gesundheitswerte. Alles, was hinausgeht, baut `js/lehrer.js` bzw. läuft durch `js/gemini.js`.
+- **An Gemini gehen nur** Ordner-Inhalte, Whiteboard, Stimme, Fach, Themen und Datum der Arbeit. Nie Notizen, Noten, Lernstand, Tagesplan, Name oder Gesundheitswerte. Alles, was hinausgeht, baut `js/auftrag.js` (Gespräch) bzw. läuft durch `js/gemini.js`.
 - Aus `dashboard-daten/` werden nur `schule.json`, `lernpool.json` und `plan.json` geladen (`js/sync.js`).
 - Texte aus Dateien und von der KI immer über `html` aus `js/hilfe.js` einsetzen (maskiert automatisch).
 - Nur die kostenlose Gemini-Stufe. Nichts einbauen, was ein Bezahlkonto braucht.
+
+## Lehrer
+- Zwei Wege, dieselben Werkzeuge: `js/live.js` (Gespräch) und der Ersatz in `js/stunde.js` (Aufnahme → Antwort → Gerät liest vor). Fällt Live aus, geht die Stunde von selbst im Ersatz weiter.
+- Alles, was er anschreibt, sucht sich in `js/schrift.js` freien Platz, unter dem letzten Eintrag. Er überschreibt nie Rubens Handschrift. Kreise rücken sich auf die getroffenen Striche zurecht.
+- Graphen rechnet `js/graph.js` mit eigenem Leser aus. Nie `eval`, KaTeX immer mit `trust: false`.
+- Die Mitschrift liegt nur im Gerät (`sitzungen`), bis die Stunde ausgewertet ist, dann ist sie weg. Sie kommt nie in die Zentrale.
+- Lernstand ändert sich erst, wenn Ruben „Übernehmen“ tippt.

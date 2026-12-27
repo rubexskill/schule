@@ -85,3 +85,53 @@
   .mitleiste .werkzeuge{transform:translateX(-50%);opacity:0;pointer-events:none}
   .klappe{max-width:calc(100% - 1.5rem)}
 }
+
+/* ── Handschrift des Lehrers ────────────────────────── */
+@font-face{font-family:"Patrick Hand";src:url(../fonts/patrick-hand.woff2) format("woff2");font-display:swap}
+.lehrerebene{--u:1px;transition:opacity .25s}
+.lehrerebene.aus{opacity:0;visibility:hidden}
+.lz{position:absolute;font-family:"Patrick Hand",Inter,sans-serif;font-size:calc(var(--u)*var(--g,30));line-height:1.24;color:var(--l1);--pp:#FDFDFB;--l1:#0B8272;--l2:#D92B24;--l3:#0A5FD6;--l4:#C96A00;overflow-wrap:break-word;-webkit-hyphens:none;hyphens:none}
+.lz.aufdunkel{--pp:#1C1C1E;--l1:#5FE3D0;--l2:#FF7A73;--l3:#7DBDFF;--l4:#FFB340}
+.lz b{font-weight:400;text-decoration:underline;text-decoration-thickness:.07em;text-underline-offset:.12em}
+.lz.f-fehler{color:var(--l2)}.lz.f-aufgabe{color:var(--l1)}
+.lz .katex{font-size:1.04em}.lz .katex-display{margin:.15em 0;text-align:left}.lz .katex-display>.katex{text-align:left}
+.l-formel .formel{font-size:1.1em;padding:.1em 0;width:max-content;max-width:100%}
+.lz .unter{font-size:.84em;opacity:.85}
+.l-aufgabe{padding:calc(var(--u)*12) calc(var(--u)*18) calc(var(--u)*14);border:calc(var(--u)*2.4) solid currentColor;border-radius:calc(var(--u)*20);background:color-mix(in srgb,var(--l1) 7%,transparent)}
+.l-aufgabe .akopf{font-size:.76em;opacity:.8;margin-bottom:.1em}
+.l-marke{line-height:1.15}
+.marke{overflow:visible;fill:none;stroke:currentColor;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+.l-graph svg,.l-skizze svg{width:100%;height:auto;overflow:hidden;background:color-mix(in srgb,var(--l1) 5%,transparent);border-radius:calc(var(--u)*12)}
+.graph .gitter{stroke:currentColor;opacity:.16;stroke-width:1}.graph .achse{stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.graph .zahl{font:14px "Patrick Hand",sans-serif;fill:currentColor;opacity:.85}.graph .name{font:19px "Patrick Hand",sans-serif;fill:currentColor}
+.graph text,.skizze text{paint-order:stroke;stroke:var(--pp);stroke-width:.24em;stroke-linejoin:round}
+.graph .kurve{fill:none;stroke-width:3;stroke-linejoin:round;stroke-linecap:round}.graph .punkt{fill:var(--l2)}
+.skizze .zug{fill:none;stroke-width:.7;stroke-linecap:round;stroke-linejoin:round}.skizze .stext{font:4.4px "Patrick Hand",sans-serif}
+.schreibt-an.l-text,.schreibt-an.l-formel,.schreibt-an.l-aufgabe{animation:schreibe .9s cubic-bezier(.4,.1,.5,1) both}
+@keyframes schreibe{from{clip-path:inset(-10% 100% -10% -5%)}to{clip-path:inset(-10% -5% -10% -5%)}}
+.schreibt-an .marke path,.schreibt-an .kurve,.schreibt-an path.zug{stroke-dasharray:1;animation:ziehe .8s ease-out both}
+@keyframes ziehe{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+
+/* ── Lehrer-Knopf und laufende Stunde ───────────────── */
+.lehrerknopf{right:max(1rem,env(safe-area-inset-right));bottom:calc(var(--unten) + .875rem);height:3.25rem;padding:0 1.25rem 0 1rem;display:flex;align-items:center;gap:.625rem;font-size:1.0625rem;font-weight:650;background:linear-gradient(135deg,#0B9C8A,#0A7E9E);border-color:rgba(255,255,255,.22);color:#fff}
+.lehrerknopf svg{width:1.5rem;height:1.5rem}
+.lehrerknopf.laedt{animation:puls .7s infinite alternate}
+.stunde{right:max(1rem,env(safe-area-inset-right));bottom:calc(var(--unten) + .875rem);height:3.25rem;display:flex;align-items:center;padding:0 .3125rem 0 .25rem;animation:auf .35s var(--weich)}
+@keyframes auf{from{opacity:0;transform:scale(.9)}}
+.orb{width:2.75rem;height:2.75rem;display:grid;place-items:center;flex:none}
+.orb i{width:1.75rem;height:1.75rem;border-radius:50%;background:radial-gradient(circle at 32% 28%,#A9FFF1,#19C2AC 45%,#0A7E9E);transform:scale(calc(.78 + var(--laut,0)*.5));transition:transform .09s linear,filter .3s,opacity .3s}
+[data-z=spricht] .orb i{box-shadow:0 0 1rem .125rem rgba(47,224,201,.6)}
+[data-z=denkt] .orb i,[data-z=verbindet] .orb i{animation:puls .8s infinite alternate}
+[data-z=stumm] .orb i{filter:grayscale(1);opacity:.6}
+.ztxt{font-size:.9375rem;font-weight:600;min-width:5.75rem;padding:0 .25rem 0 .125rem;white-space:nowrap}
+.schreibt .stunde{opacity:.5}
+/* Wo unten nicht genug Platz ist, rückt die laufende Stunde über die Werkzeuge. */
+@media (max-width:1139.9px){
+  .lehrerknopf{width:3.25rem;padding:0;justify-content:center}.lehrerknopf span{display:none}
+  .stunde{bottom:calc(var(--unten) + 4.625rem)}
+}
+.mitleiste .stunde{bottom:calc(var(--unten) + 4.625rem)}
+.mitleiste .lehrerknopf{width:3.25rem;padding:0;justify-content:center}.mitleiste .lehrerknopf span{display:none}
+@media (max-width:699.9px){
+  .lehrerknopf,.stunde,.mitleiste .stunde{right:.625rem;bottom:calc(var(--unten) + .625rem)}
+}

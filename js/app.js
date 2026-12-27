@@ -62,6 +62,7 @@ beiAenderung(pfad => {
 });
 await wechsle();
 starteSync().then(() => import('./lesen.js')).then(m => m.liesOffene()).catch(() => {});
+setTimeout(() => import('./auswerten.js').then(m => m.holeNach()).catch(() => {}), 6000);
 navigator.storage?.persist?.().catch(() => {});
 
 let heute = tag();

@@ -254,3 +254,10 @@ textarea.eingabe{resize:none;line-height:1.4;min-height:96px}
 .pdfbild{text-align:center;color:var(--grau2)}.pdfbild b,.pdfbild small{display:block}
 .sweg{position:absolute;right:0;top:0;width:44px;height:44px;display:grid!important;place-items:center}.sweg::before{content:"";position:absolute;width:26px;height:26px;border-radius:50%;background:rgba(0,0,0,.65)}.sweg svg{width:14px;height:14px;position:relative;color:#fff}
 @media (max-width:699.9px){.blaetter{grid-template-columns:1fr}.ordnerknoepfe .knopf{flex:1;padding:0 .5rem}}
+
+/* ── Nach der Stunde ────────────────────────────────── */
+.stundentext{font-size:17px;line-height:1.5}
+.themastand .balken{height:5px;margin-top:8px}.themastand b{font-weight:600}
+.rechnet{display:grid;place-items:center;gap:16px;padding:36px 0 44px;text-align:center}
+.rechnet i{width:44px;height:44px;border-radius:50%;background:radial-gradient(circle at 32% 28%,#A9FFF1,#19C2AC 45%,#0A7E9E);animation:puls .8s infinite alternate}
+[aria-pressed=false]>.kreis~.links{opacity:.5}

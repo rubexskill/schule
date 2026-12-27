@@ -1,0 +1,61 @@
+// Nach der Stunde: kurze Zusammenfassung, Stand pro Thema, nächste Schritte. Klappt es gerade nicht (Limit, offline), wird es nachgeholt.
+import { html, $, ICON, klemme } from './hilfe.js';
+import { lager, geraet } from './speicher.js';
+import { frage, LimitFehler } from './gemini.js';
+import { AUSWERTUNG } from './auftrag.js';
+import { fach as holeFach } from './faecher.js';
+import { klausur, klausurThemen, inDenPool } from './lernen.js';
+import { vorbereitung, werteEin } from './vorbereitung.js';
+import { blatt, meldung } from './blatt.js';
+
+const sitzungen = lager('sitzungen');
+async function rechne(s) {
+  const { ziel } = s, k = klausur(ziel.klausur), v = vorbereitung(ziel.fach, ziel.klausur), themen = v?.themen.map(t => t.titel) ?? klausurThemen(k);
+  const a = await frage([`Fach: ${holeFach(ziel.fach).name}\n${themen.length ? `Themen der Arbeit: ${themen.join('; ')}\n` : ''}${ziel.thema ? `Thema der Stunde: ${ziel.thema}\n` : ''}\nGESPRÄCH (automatisch mitgeschrieben, kann Hörfehler enthalten)\n${s.text}`], { art: 'klug', denken: 'medium', schema: AUSWERTUNG.schema, system: AUSWERTUNG.system });
+  return {
+    kurz: String(a.kurz ?? ''), themen: (a.themen ?? []).filter(t => t?.titel).slice(0, 6).map(t => ({ titel: String(t.titel), stand: klemme(Math.round(Number(t.stand) || 0), 0, 100) })),
+    aufgaben: (a.aufgaben ?? []).filter(t => t?.titel).slice(0, 3).map(t => ({ titel: String(t.titel), minuten: klemme(Number(t.minuten) || 20, 5, 90), thema: t.thema })),
+  };
+}
+/** Auswerten und zeigen. nebenbei = nicht mehr am Whiteboard, dann nur eine Meldung mit „Ansehen“. */
+export async function werteAus(satz, { nebenbei = false } = {}) {
+  let zu = false, fertig = null;
+  const b = nebenbei ? null : blatt({ titel: 'Deine Stunde', abbruch: true, beimZu: () => { zu = true; }, rechts: html`<button class="fertigknopf" data-ok disabled>Übernehmen</button>`, inhalt: () => (fertig ? zeig(fertig, satz.ziel) : html`<div class="rechnet"><i></i><p class="hinweis">Der Lehrer fasst die Stunde zusammen …</p></div>`) });
+  try { fertig = await rechne(satz); } catch (e) {
+    b?.zu();
+    meldung(e instanceof LimitFehler ? `Limit erreicht. Die Auswertung kommt später von selbst.` : 'Die Auswertung wird später nachgeholt.', null, 4200);
+    return;
+  }
+  await sitzungen.weg(satz.id).catch(() => {});
+  if (zu) return;
+  if (!b) return meldung('Deine Stunde ist ausgewertet', { text: 'Ansehen', tu: () => oeffne(fertig, satz.ziel) }, 12000);
+  b.neu();
+  binde(b, fertig, satz.ziel);
+}
+function oeffne(a, ziel) { binde(blatt({ titel: 'Deine Stunde', abbruch: true, rechts: html`<button class="fertigknopf" data-ok>Übernehmen</button>`, inhalt: zeig(a, ziel) }), a, ziel); }
+const zeig = (a, ziel) => html`<p class="stundentext">${a.kurz}</p>
+  ${a.themen.length ? html`<div class="gruppe">${a.themen.map(t => html`<div class="gzl themastand"><span class="links">${t.titel}<span class="balken"><i style="width:${t.stand}%;background:${t.stand >= 70 ? 'var(--gruen)' : 'var(--blau)'}"></i></span></span><b class="ziffern">${t.stand} %</b></div>`)}</div>` : ''}
+  ${a.aufgaben.length ? html`<h3>Kommt in deinen Lern-Pool</h3><div class="gruppe">${a.aufgaben.map((t, i) => html`<button class="gzl" data-aufgabe="${i}" aria-pressed="true"><span class="kreis an">${ICON.haken}</span><span class="links">${t.titel}<small>${t.minuten} Min</small></span></button>`)}</div><p class="hinweis">Das Dashboard verteilt sie in deine freie Zeit.</p>` : ''}
+  ${ziel.klausur && klausur(ziel.klausur) && a.themen.length ? html`<p class="hinweis">Der Lernstand der Arbeit wird damit neu berechnet.</p>` : ''}`;
+function binde(b, a, ziel) {
+  const an = new Set(a.aufgaben.keys()), ok = $('[data-ok]', b.el);
+  ok.disabled = false;
+  b.el.addEventListener('click', e => {
+    const z = e.target.closest('[data-aufgabe]');
+    if (z) { const i = Number(z.dataset.aufgabe), neu = !an.has(i); if (neu) an.add(i); else an.delete(i); z.setAttribute('aria-pressed', neu); $('.kreis', z).classList.toggle('an', neu); }
+    if (!e.target.closest('[data-ok]')) return;
+    b.zu();
+    const k = klausur(ziel.klausur), stand = a.themen.length ? werteEin(ziel.fach, ziel.klausur, a.themen) : null;
+    const neu = inDenPool(k?.fach ?? holeFach(ziel.fach).name, a.aufgaben.filter((_, i) => an.has(i)), k?.id);
+    meldung([stand && `Lernstand ${stand[1]} %`, neu.length && `${neu.length} ${neu.length === 1 ? 'Aufgabe' : 'Aufgaben'} im Lern-Pool`].filter(Boolean).join(' · ') || 'Gesichert ✓');
+  });
+}
+/** Liegen gebliebene Stunden nachholen (nach Limit, Absturz oder offline). */
+export async function holeNach() {
+  if (!geraet.hole('gemini') || !navigator.onLine) return;
+  for (const id of await sitzungen.namen().catch(() => [])) {
+    const s = await sitzungen.hole(id);
+    if (!s?.text || Date.now() - Date.parse(s.zeit) > 14 * 864e5) { await sitzungen.weg(id); continue; }
+    return werteAus(s, { nebenbei: true });
+  }
+}

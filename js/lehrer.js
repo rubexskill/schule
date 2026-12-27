@@ -1,2 +1,76 @@
-// Der Lehrer am Whiteboard (Schritt 4)
-export function richteEin() {}
+// Der Lehrer am Whiteboard: seine Schriftebene, der Knopf unten rechts und die laufende Stunde
+import { $, html, zeige, ICON } from './hilfe.js';
+import { erstelleSchrift, ladeKatex } from './schrift.js';
+import { hatSchluessel } from './gemini.js';
+import { meldung, menue } from './blatt.js';
+import { aktionen } from './akt.js';
+
+const TEXTE = { verbindet: 'Verbindet …', hoert: 'Hört zu', denkt: 'Denkt nach', spricht: 'Spricht' };
+
+export function richteEin(T, el) {
+  const { brett } = T, leiste = $('.lehrerleiste', el), schrift = T.schrift = erstelleSchrift(brett, brett.lehrerebene);
+  let stunde = null, klein = false;
+  const mathe = () => brett.seiten.some(s => s.lehrer?.some(e => e.latex || /[$]/.test(e.text ?? '')));
+  const zeichne = () => { schrift.zeichne(); };
+  zeichne();
+  if (mathe() && !globalThis.katex) ladeKatex().then(() => { for (const s of brett.seiten) if (s.lehrer?.length) s.lehrer = s.lehrer.map(e => ({ ...e })); schrift.zeichne(); }, () => {});
+  T.nachSetzen = zeichne;
+  T.beiAenderung = art => { if (art !== 'striche' && art !== 'bild') zeichne(); stunde?.merkeAenderung(); };
+  T.beiAnsicht = ruhe => { if (ruhe && stunde) stunde.neu = true; };
+  T.leereLehrer = id => schrift.leere(id);
+  T.tipp = (s, x, y, e) => {
+    const t = schrift.sichtbar && schrift.treffer(s, x, y);
+    if (t) menue(e.clientX, e.clientY - 60, 'Vom Lehrer', [{ text: 'Wegwischen', rot: true, tu: () => schrift.entferne([t.id]) }]);
+  };
+  T.mehrPunkte = [{ icon: ICON.auge, text: () => (schrift.sichtbar ? 'Lehrer-Schrift ausblenden' : 'Lehrer-Schrift zeigen'), tu: () => schrift.zeige(!schrift.sichtbar) }];
+
+  function zeichneLeiste() {
+    if (!stunde) return zeige(leiste, html`<button class="schwebt lehrerknopf" data-l="start" aria-label="Lehrer starten">${ICON.hut}<span>Lehrer</span></button>`);
+    const z = stunde.zustand, stumm = !!stunde.ton?.stumm;
+    zeige(leiste, html`<div class="schwebt stunde ${klein ? 'klein' : ''}" data-z="${stumm && z === 'hoert' ? 'stumm' : z}" role="group" aria-label="Laufende Stunde">
+      <button class="orb" data-l="orb" aria-label="${z === 'spricht' ? 'Unterbrechen' : 'Schau aufs Whiteboard'}"><i></i></button>
+      <span class="ztxt" role="status">${stumm && z === 'hoert' ? 'Mikro aus' : TEXTE[z] ?? ''}</span>
+      <button class="wz ${stumm ? 'an' : ''}" data-l="stumm" aria-pressed="${stumm ? 'true' : 'false'}" aria-label="Mikrofon aus">${stumm ? ICON.stumm : ICON.mikro}</button>
+      <button class="wz" data-l="ende" aria-label="Stunde beenden">${ICON.zu}</button></div>`);
+  }
+  let laut = 0, bild = 0;
+  const pegel = l => { laut = Math.max(l, laut * .82); bild ||= requestAnimationFrame(() => { bild = 0; leiste.style.setProperty('--laut', laut.toFixed(2)); }); };
+
+  async function starte() {
+    if (stunde) return;
+    if (!hatSchluessel()) { meldung('Trag zuerst deinen Gemini-Schlüssel ein.', { text: 'Einstellungen', tu: () => aktionen.einstellungen() }); return; }
+    if (!navigator.onLine) return meldung('Du bist offline. Der Lehrer braucht Internet.');
+    const knopf = $('[data-l=start]', leiste);
+    knopf?.classList.add('laedt');
+    const { Stunde } = await import('./stunde.js');
+    if (stunde || !T.brett.seiten) return;
+    schrift.zeige(true);
+    const w = T.w, ziel = { fach: T.f.id, thema: w.thema && !w.hausaufgabe ? w.thema : '', klausur: T.klausur || '', hausaufgabe: T.hausaufgabe || '', modus: w.modus || (T.hausaufgabe ? 'hausaufgabe' : w.thema ? 'erklaeren' : 'frei') };
+    const s = stunde = new Stunde({ brett, schrift, ziel, h: {
+      beiZustand: zeichneLeiste, beiLaut: pegel, melde: t => meldung(t, null, 6500),
+      beiEnde: f => {
+        stunde = null;
+        zeichneLeiste();
+        el.classList.remove('stundelaeuft');
+        if (f) meldung(f.message, null, 7000);
+        if (s.lohnt) import('./auswerten.js').then(m => m.werteAus(s.satz(), { nebenbei: T.geht || !!f }));
+      },
+    } });
+    el.classList.add('stundelaeuft');
+    klein = false;
+    zeichneLeiste();
+    try { await s.beginne(); } catch (e) { console.warn(e); s.beende(e); }
+  }
+  leiste.addEventListener('click', e => {
+    const b = e.target.closest('[data-l]');
+    if (!b) return;
+    ({ start: starte, orb: () => stunde?.tippe(), stumm: () => stunde?.stumm(!stunde.ton?.stumm), ende: () => stunde?.beende() })[b.dataset.l]?.();
+  });
+  let weg = 0;
+  const sicht = () => { if (document.hidden) { stunde?.sichere(); weg = setTimeout(() => stunde?.beende(), 90e3); } else { clearTimeout(weg); stunde?.haltWach(); } };
+  document.addEventListener('visibilitychange', sicht);
+  T.schliesse = () => { T.geht = true; document.removeEventListener('visibilitychange', sicht); stunde?.beende(); };
+  Object.defineProperty(T, 'stunde', { get: () => stunde });
+  zeichneLeiste();
+  if (T.w.session) { history.replaceState(null, '', location.hash.replace(/&session(=[^&]*)?/, '')); starte(); }
+}

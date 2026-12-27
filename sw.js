@@ -1,10 +1,10 @@
 // Service Worker: App startet offline. Version immer zusammen mit js/version.js hochzählen.
-const VERSION = 3;
+const VERSION = 4;
 const CACHE = `schule-v${VERSION}`;
 const DATEIEN = [
-  './', 'index.html', 'manifest.json', 'css/app.css', 'css/tafel.css', 'fonts/inter.woff2',
+  './', 'index.html', 'manifest.json', 'css/app.css', 'css/tafel.css', 'fonts/inter.woff2', 'fonts/patrick-hand.woff2',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
-  ...['akt', 'app', 'bilder', 'blatt', 'brett', 'dateien', 'einstellungen', 'fach', 'faecher', 'farben', 'formulare', 'geste', 'gemini', 'github', 'hilfe', 'hinzufuegen', 'hoehe', 'lehrer', 'lernen', 'lesen', 'mischen', 'ordner', 'rand', 'speicher', 'sprache', 'start', 'strich', 'sync', 'tafel', 'tafeln', 'version', 'vokabelplan', 'weg', 'zeit'].map(n => `js/${n}.js`),
+  ...['akt', 'app', 'auftrag', 'auswerten', 'bilder', 'blatt', 'brett', 'dateien', 'einstellungen', 'fach', 'faecher', 'farben', 'formulare', 'gemini', 'geste', 'github', 'graph', 'hilfe', 'hinzufuegen', 'hoehe', 'lehrer', 'lernen', 'lesen', 'live', 'mischen', 'ordner', 'rand', 'schrift', 'speicher', 'sprache', 'start', 'strich', 'stunde', 'sync', 'tafel', 'tafeln', 'ton', 'ton-werk', 'version', 'vokabelplan', 'vorbereitung', 'weg', 'zeit'].map(n => `js/${n}.js`),
 ];
 
 self.addEventListener('install', e => {

@@ -121,3 +121,28 @@ export async function zeiger(s) {
     async finger(P) { await warte(400); await tippe('touchStart', [P[0]]); for (const p of P.slice(1)) { await tippe('touchMove', [p]); await warte(12); } await tippe('touchEnd', []); },
   };
 }
+
+/** Browser mit künstlichem Mikrofon (piept einmal pro Sekunde) */
+export const mitMikro = () => chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
+
+/** Nachgebaute Live API. ablauf(server, nachricht, nr) antwortet auf Texte und Werkzeug-Antworten des Browsers. */
+export class FalschesLive {
+  constructor(ablauf = () => {}) { this.ablauf = ablauf; this.aufbau = []; this.bilder = []; this.texte = []; this.antworten = []; this.ton = 0; this.ws = []; }
+  verbinde(ws) {
+    this.ws.push(ws);
+    const nr = this.ws.length;
+    ws.onMessage(t => {
+      const m = JSON.parse(t);
+      if (m.setup) { this.aufbau.push(m.setup); if (this.beimAufbau?.(ws, m.setup, nr) === false) return; ws.send(Buffer.from(JSON.stringify({ setupComplete: {} }))); ws.send(JSON.stringify({ sessionResumptionUpdate: { newHandle: 'faden-' + nr, resumable: true } })); return; }
+      const r = m.realtimeInput;
+      if (r?.audio) this.ton++;
+      if (r?.video) this.bilder.push(r.video.data);
+      if (r?.text) { this.texte.push(r.text); this.ablauf(this, r.text, nr); }
+      for (const a of m.toolResponse?.functionResponses ?? []) { this.antworten.push(a); this.ablauf(this, a, nr); }
+    });
+  }
+  sende(o) { this.ws.at(-1).send(JSON.stringify(o)); }
+  sprich(text, ms = 400) { const b = Buffer.alloc(24 * ms * 2); for (let i = 0; i < b.length / 2; i++) b.writeInt16LE(Math.round(6000 * Math.sin(i / 12)), i * 2); this.sende({ serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: 'audio/pcm;rate=24000', data: b.toString('base64') } }] }, outputTranscription: { text } } }); this.sende({ serverContent: { turnComplete: true } }); }
+  hoere(text) { this.sende({ serverContent: { inputTranscription: { text } } }); }
+  werkzeug(name, args, id = name + Math.random()) { this.sende({ toolCall: { functionCalls: [{ id, name, args }] } }); return id; }
+}

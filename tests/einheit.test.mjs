@@ -1,4 +1,5 @@
 // node --test tests/einheit.test.mjs
+import { term, graphSvg } from '../js/graph.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -79,6 +80,15 @@ test('Vokabeln: Abstände wachsen, Falsches kommt heute noch einmal, vor dem Tes
   assert.equal(V.vergleiche('enviroment', 'environment'), 'fast');
   assert.equal(V.vergleiche('gehen', v.de), 'falsch');
   assert.equal(V.vergleiche('', v.de), 'falsch');
+});
+
+test('Terme: rechnet richtig und nimmt nichts Fremdes an', () => {
+  const nah = (t, x, y) => assert.ok(Math.abs(term(t)(x) - y) < 1e-9, `${t} bei ${x}: ${term(t)(x)}`);
+  nah('0,5x^2 - 3·x + 1', 4, -3); nah('f(x) = -x^2', 3, -9); nah('2^-x', 2, .25); nah('2^3^2', 0, 512); nah('3(x+1)(x-1)', 2, 9); nah('sin(x)^2+cos(x)^2', .7, 1);
+  nah('e^(-0.5x)', 2, Math.exp(-1)); nah('1/3*x³', 3, 9); nah('sqrt(x)/2', 16, 2); nah('sin^2(x)', 1, Math.sin(1) ** 2); nah('10/2/5', 0, 1); nah('√(x)', 9, 3);
+  for (const t of ['alert(1)', 'x;y', 'constructor', '(x', '', 'x.y', 'fetch']) assert.throws(() => term(t), t);
+  assert.ok(!graphSvg({ funktionen: [{ term: '1/x', name: '<b>f</b>' }] }).includes('<b>'));
+  assert.doesNotMatch(graphSvg({ funktionen: [{ term: 'tan(x)' }, { term: 'ln(x)' }] }), /NaN|Infinity/);
 });
 
 test('Kein Schlüssel im Code', () => {
