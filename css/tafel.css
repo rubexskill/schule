@@ -70,9 +70,24 @@
 .sfach{display:flex;flex-direction:column;align-items:center;gap:.25rem;padding:.3125rem 0;min-width:0}
 .sfach small{font-size:var(--t11);color:var(--grau2);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
+/* ── Blatt aus dem Ordner neben dem Whiteboard ──────── */
+.quelle{position:absolute;z-index:3;background:#121215;display:flex;flex-direction:column;animation:quelleauf .42s var(--weich)}
+.quelle .aflaeche,.quelle .aflaeche *{touch-action:pan-x pan-y!important}
+#tafel{--quelle:clamp(24rem,42vw,38rem)}
+.quelle{inset:0 auto 0 0;width:var(--quelle);border-right:1px solid var(--rand);padding-top:var(--oben);--weg:-100%,0}
+.quelle.oben{inset:0 0 auto;width:auto;height:calc(var(--oben) + 44%);border-right:0;border-bottom:1px solid var(--rand);--weg:0,-100%;box-shadow:0 .5rem 1.5rem rgba(0,0,0,.35)}
+.quelleoben .brett{--oben:calc(env(safe-area-inset-top,0px) + var(--hoehe)*.44 + .5rem)}
+@keyframes quelleauf{from{transform:translate(var(--weg))}}
+.quelle.geht{transform:translate(var(--weg));transition:transform .28s cubic-bezier(.4,0,.7,.6);pointer-events:none}
+.quellelinks .leisteknopf{opacity:0;pointer-events:none;visibility:hidden}
+.quellelinks .werkzeuge{transform:translateX(calc(-50% + var(--quelle)/2))}
+.quellelinks .stunde{bottom:calc(var(--unten) + 4.625rem)}
+.quellelinks .lehrerknopf{width:3.25rem;padding:0;justify-content:center}.quellelinks .lehrerknopf span{display:none}.quellelinks .lrest{display:block}
+
 .nurschmal{display:none}
 #tafel~#meldung{bottom:calc(var(--unten) + 4.875rem)}
 #tafel[hidden]~#meldung{bottom:calc(1.625rem + var(--unten))}
+@media (max-width:1279.9px){.quellelinks .nurbreit{display:none!important}.quellelinks .farben.nurschmal{display:flex;justify-content:center}}
 @media (max-width:759.9px){
   .nurbreit{display:none!important}.farben.nurschmal{display:flex;justify-content:center}
 }

@@ -18,8 +18,8 @@ test('Themen aus dem Ordner: abhaken, ändern, ergänzen; stehen danach auch im 
   await s.waitForSelector('.themazeile');
   const text = JSON.stringify(k.anfragen);
   assert.match(text, /Hefteintrag Zwei/); assert.doesNotMatch(text, /ALTER-STOFF|GEHEIM-NOTIZ|lernstand|github_pat/);
-  await s.click('.themazeile [data-an="1"]');
-  await s.fill('.themazeile [data-i="2"]', 'Drei, genauer');
+  await s.click('.themazeile [data-weg="1"]');
+  await s.fill('.themazeile [data-i="1"]', 'Drei, genauer');
   await s.fill('[data-neu]', 'Vier, Fünf');
   await s.click('.blatt [data-ok]');
   await s.waitForSelector('.vthema');

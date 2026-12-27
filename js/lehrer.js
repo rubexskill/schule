@@ -6,11 +6,12 @@ import { meldung, menue } from './blatt.js';
 import { aktionen } from './akt.js';
 import { liveHeute } from './zaehler.js';
 import { ANSICHT, beiAenderung, geraet } from './speicher.js';
+import { quelleAmBrett } from './quelle.js';
 
 const TEXTE = { verbindet: 'Verbindet …', hoert: 'Hört zu', denkt: 'Denkt nach', spricht: 'Spricht' };
 
 export function richteEin(T, el) {
-  const { brett } = T, leiste = $('.lehrerleiste', el), schrift = T.schrift = erstelleSchrift(brett, brett.lehrerebene);
+  const { brett } = T, leiste = $('.lehrerleiste', el), schrift = T.schrift = erstelleSchrift(brett, brett.lehrerebene), quelle = T.quelle = quelleAmBrett(T, el, () => T.leisteZu?.());
   let stunde = null, klein = false;
   const mathe = () => brett.seiten.some(s => s.lehrer?.some(e => e.latex || /[$]/.test(e.text ?? '')));
   const zeichne = () => { schrift.zeichne(); };
@@ -18,7 +19,7 @@ export function richteEin(T, el) {
   if (mathe() && !globalThis.katex) ladeKatex().then(() => { for (const s of brett.seiten) if (s.lehrer?.length) s.lehrer = s.lehrer.map(e => ({ ...e })); schrift.zeichne(); }, () => {});
   T.nachSetzen = zeichne;
   T.beiAenderung = art => { if (art !== 'striche' && art !== 'bild') zeichne(); stunde?.merkeAenderung(); };
-  T.beiAnsicht = ruhe => { if (ruhe && stunde) stunde.neu = true; };
+  T.beiAnsicht = ruhe => { if (ruhe) stunde?.merkeAnsicht(); };
   T.leereLehrer = id => schrift.leere(id);
   T.tipp = (s, x, y, e) => {
     const t = schrift.sichtbar && schrift.treffer(s, x, y);
@@ -51,7 +52,7 @@ export function richteEin(T, el) {
     if (stunde || !T.brett.seiten) return;
     schrift.zeige(true);
     const w = T.w, ziel = { fach: T.f.id, thema: w.thema && !w.hausaufgabe ? w.thema : '', klausur: T.klausur || '', hausaufgabe: T.hausaufgabe || '', modus: w.modus || (T.hausaufgabe ? 'hausaufgabe' : w.thema ? 'erklaeren' : 'frei') };
-    const s = stunde = new Stunde({ brett, schrift, ziel, h: {
+    const s = stunde = new Stunde({ brett, schrift, ziel, quelle, h: {
       beiZustand: zeichneLeiste, beiLaut: pegel, melde: t => meldung(t, null, 6500),
       beiEnde: f => {
         stunde = null;
@@ -75,7 +76,7 @@ export function richteEin(T, el) {
   const sicht = () => { if (document.hidden) { stunde?.sichere(); weg = setTimeout(() => stunde?.beende(), 90e3); } else { clearTimeout(weg); stunde?.haltWach(); } };
   document.addEventListener('visibilitychange', sicht);
   const ab = beiAenderung(pfad => { if (pfad === ANSICHT && !stunde) zeichneLeiste(); });
-  T.schliesse = () => { T.geht = true; ab(); document.removeEventListener('visibilitychange', sicht); stunde?.beende(); };
+  T.schliesse = () => { T.geht = true; quelle.zu(); ab(); document.removeEventListener('visibilitychange', sicht); stunde?.beende(); };
   Object.defineProperty(T, 'stunde', { get: () => stunde });
   zeichneLeiste();
   if (T.w.session) { history.replaceState(null, '', location.hash.replace(/&session(=[^&]*)?/, '')); starte(); }

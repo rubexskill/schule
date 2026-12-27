@@ -7,12 +7,59 @@ Zum Weitermachen reicht: „mach weiter“. Dann `GESCHMACK.md` und diese Datei 
 - **Schritt 2 – Whiteboard:** ganzer Bildschirm, Stift mit Druck, Marker, Radierer (genau/ganzer Strich), Lasso (verschieben, größer, färben, kopieren, löschen), 6 Farben, kariert/liniert/Punkte/leer, hell/dunkel, mehrere Seiten, Zoom mit zwei Fingern, Rückgängig (auch Tippen mit zwei Fingern, Wiederholen mit drei), gerade Linie durch Stillhalten. Leisten nur unten und einklappbar, Seitenleiste schiebt das Blatt weich zur Seite. Schreiben zwei Geräte auf dieselbe Seite, bleibt beides stehen.
 - **Schritt 3 – Ordner:** Blätter fotografieren (mehrere Seiten) oder als Bild/PDF importieren, Fotos werden auf 1600 px verkleinert, PDFs liest das Gerät selbst, Fotos und Scans liest Gemini (seit Version 9, siehe unten). Marker „letzte Arbeit“ rückt nach einer Klausur weiter, Suche, Archiv, Blatt als Whiteboard-Seite bearbeiten.
 - **Schritt 4 – Lehrer:** Knopf unten rechts startet das Gespräch. Der Lehrer hört und sieht laufend mit, spricht Deutsch und schreibt selbst ans Whiteboard (Text, Formeln, Aufgaben, Kreise um Fehler, Graphen, Skizzen), in eigener Farbe und ausblendbar. Rechnungen kann er mit einem stärkeren Modell gründlich prüfen lassen. Reißt die Verbindung ab, geht es am selben Punkt weiter. Bei Live-Limit läuft die Stunde ohne Live weiter. Am Ende: kurze Zusammenfassung, Lernstand und offene Aufgaben für den Lern-Pool.
-  Getestet nur gegen eine nachgebaute Gemini-Leitung. **Mit echtem Schlüssel noch nie gelaufen.**
+  Eine echte Live-Stunde auf dem iPad ist mit Version 9 gelaufen.
 - **Schritt 5 – Arbeit und Test vorbereiten:** Themen aus dem Ordner vorschlagen lassen (abhaken, ändern, ergänzen) oder selbst nennen (tippen oder sprechen). Pro Thema erklären → üben → abfragen, mit eigenem Stand. Der Schnitt ist der Lernstand der Klausur. „Lernplan ans Dashboard“ legt Aufgaben in den Lern-Pool. Geht auch ohne eingetragenen Termin.
 - **Schritt 6 – Vokabeln, Aufnahme, Links:** Vokabelliste fotografieren → Wortpaare prüfen → täglich abfragen (Karten, tippen, sprechen), Schwieriges öfter, vor dem Test alles noch einmal. Der Stand steht beim Vokabeltest im Dashboard. Aufnahme aus dem Unterricht: Themen, Aufbau, Hilfsmittel und Termin kommen zur Klausur, die Mitschrift in den Ordner, die Tondatei wird nicht gesichert. Links `#fach=`, `#klausur=`, `#hausaufgabe=` öffnen die richtige Stelle.
 
 - **Schritt 7 – Tests und Politur:** Rundgang durch alle Seiten in 7 Größen (iPad quer, hoch, mini, geteilt, iPhone, kleines iPhone, iPhone quer). Whiteboard bei 4-fach gebremstem Prozessor: unter 3 ms eigene Rechenzeit pro Stiftbewegung, auch auf einer vollen Seite. Das Bild für den Lehrer entsteht nur, wenn der Stift nicht aufliegt.
 - **Version 9 – nach dem ersten Test auf dem iPad:** siehe „Was in Version 9 anders ist“.
+- **Version 10 – nach der ersten echten Stunde:** Handschrift, Quellen, Themenliste. Siehe „Was in Version 10 anders ist“.
+
+## Was in Version 10 anders ist
+**1. Handschrift**
+- **Ursache:** Der Lehrer bekam immer das ganze Whiteboard mit Karos als ein Bild. Live gibt jedem Bild nur ein kleines, festes Kontingent (höchstens 280 Tokens), egal wie viele Pixel es hat. Eine Zeile war darin winzig.
+- **Jetzt:** Er bekommt groß genau den Ausschnitt, in dem du gerade geschrieben hast, dazu die Zeile darüber. Ohne Karos und Linien, immer dunkle Schrift auf Weiß, dünne Striche etwas kräftiger. Das ganze Whiteboard kommt nur noch ab und zu dazwischen.
+- **Genau lesen:** Bei Rechnungen und Formeln lässt er die Schrift zusätzlich von einem eigenen Lese-Modell in höchster Auflösung lesen (Flash-Lite, 1 Anfrage, dasselbe nie zweimal, höchstens 40 pro Stunde).
+- **Unsicher:** Dann fragt er „Steht da 4x oder 4 hoch 2?“, statt zu raten.
+- **Striche als Text mitschicken geht nicht:** Die iPad-Handschrifterkennung ist für Web-Apps nicht zugänglich, nur für Textfelder. Eine kostenlose Bibliothek, die Formeln aus Strichen zuverlässig liest und im Browser läuft, habe ich nicht eingebaut: Die hier getesteten Leseprogramme sind bei Formeln zu ungenau.
+
+**2. Quelle zeigen**
+- Der Lehrer öffnet die passende Seite links neben dem Whiteboard (hochkant und auf dem iPhone oben) und markiert die Stelle gelb. Antippen vergrößert, Pfeile blättern, X schließt.
+- Nennt er die falsche Seite, sucht die App die richtige. Findet sie die Stelle nicht, wird nichts markiert, und der Lehrer erfährt das.
+- Bei jedem Thema stehen Blatt und Seite zum Antippen.
+
+**3. Themenliste**
+- **Ursache:** Gemini durfte die Themen frei zusammenfassen. Außerdem steckte in einem PDF eine kaputte Schrift, die Buchstaben verschluckt, und handschriftliche Seiten mit viel gedrucktem Text galten schon als gelesen.
+- **Jetzt:** Die App erkennt ein Themenblatt selbst und fragt „Ist das eure Themenliste?“. Du kannst auch jede Seite von Hand markieren. Dann gelten genau diese Themen: Wortlaut, Reihenfolge und Vollständigkeit prüft die App selbst nach, egal was Gemini antwortet. Gemini ordnet nur noch die Blätter zu.
+- Eine Anfrage an das starke Modell. Antwortet Gemini nicht, steht die Liste trotzdem da.
+- Beim Prüfen liegt das Original daneben. Themen lassen sich löschen, umbenennen und ergänzen.
+- Ist das Themenblatt ein Foto, kann die App den Wortlaut nicht selbst nachprüfen. Dann steht das dabei.
+
+**So habe ich geprüft**
+- **Themenliste mit deinen zwei echten PDFs, nur lokal:** Die Themenseite wurde als einzige von 122 Seiten erkannt, alle 14 Themen stehen wörtlich und in der richtigen Reihenfolge da. Auch dann, wenn das nachgebaute Gemini Themen weglässt, umbenennt, vertauscht oder ausfällt.
+- **Handschrift:** 158 Beispiele (64 Formeln, 48 Zahlen, 46 Wörter, je die Hälfte absichtlich krakelig, ein Viertel auf dunklem Papier). Die Formeln sind echte Handschrift aus einer offenen Sammlung, Zahlen und Wörter daraus Zeichen für Zeichen zusammengesetzt, einzelne Zeichen nachgezeichnet. Gelesen haben zwei kleine Programme hier, **nicht Gemini**.
+
+| Fehlerquote (weniger ist besser) | altes Bild | neues Bild |
+|---|---|---|
+| Ganzes Bild in ein festes Raster, wie bei Live: Formeln | 81 % | 32 % |
+| Formeln, krakelig | 89 % | 57 % |
+| Wörter / krakelig | 100 % / 100 % | 65 % / 81 % |
+| Zahlen / krakelig | 100 % / 100 % | 88 % / 98 % |
+
+- Was das heißt: Die neue Art Bild hilft klar. Die Werte selbst sagen nichts über Gemini, denn die kleinen Programme sind für einzelne, eng ausgeschnittene Zeilen gebaut. Schneidet man die Zeile vorher aus und hat genug Pixel, lesen sie altes und neues Bild etwa gleich gut (41 und 39 von 158 fehlerfrei). Bei wenig Auflösung waren es 28 und 38. Der Gewinn kommt also vom Ausschnitt, kaum vom Weglassen der Karos.
+- **Nicht prüfbar hier:** das echte Gemini, dein iPad und deine Schrift.
+
+## Version 10 testen, ohne viel zu verbrauchen
+Zusammen etwa **2 Anfragen für die Themenliste** und **1 Live-Gespräch mit 2 bis 4 kleinen Lese-Anfragen**.
+1. App ganz schließen und neu öffnen, bis unten „Version 10“ steht (manchmal zwei Starts). In den Einstellungen „Andere Anfragen heute“ merken.
+2. Fach → Ordner → „Datei“ → das PDF **mit dem Themenblatt** (das lange mit 79 Seiten). Den Text liest das iPad selbst, die etwa 20 Bildseiten gehen mit **1 Anfrage** raus. Bei anderen Blättern nicht auf „Lesen“ tippen, das wären weitere Anfragen.
+3. Oben steht „Ist das eure Themenliste?“ → „Ansehen“ → „Ja, das ist sie“ (**0 Anfragen**).
+4. Arbeit vorbereiten → „Aus dem Ordner“ (**1 Anfrage**). Vergleich: Sind alle 14 Themen da, genau so benannt? Tipp auf eine Quelle: Passt die Seite? „Sichern“.
+5. Bei einem Thema „Erklären“ (**1 Live-Gespräch**). In diesem einen Gespräch:
+   - Schreib eine Rechnung mit Hochzahl, eine Zahlenreihe mit 1 und 7 und einen Satz. Frag jedes Mal: „Was steht da?“
+   - Schreib eine 4 mit etwas Undeutlichem dahinter. Er soll nachfragen, nicht raten.
+   - Sag: „Zeig mir, wo das im Heft steht.“ Das Blatt muss aufgehen, die Stelle gelb sein.
+6. Zähler vergleichen. Klappt etwas nicht: Einstellungen → Fehlerprotokoll → „Kopieren“ und Claude schicken, dazu ein Bildschirmfoto der Stelle.
 
 ## Was in Version 9 anders ist
 **Was schiefging**
@@ -23,25 +70,15 @@ Zum Weitermachen reicht: „mach weiter“. Dann `GESCHMACK.md` und diese Datei 
 
 **Wie es jetzt läuft**
 - **PDFs:** Dein Gerät liest den Text aller Seiten selbst, ohne Gemini. Der ganze Text liegt danach in der Zentrale neben dem PDF.
-- **Fotos und Scans:** Gemini liest bis zu 20 Seiten mit einer Anfrage. Von selbst passiert das nur direkt nach dem Hinzufügen und nur, wenn eine Anfrage reicht. Sonst steht im Ordner, wie viele es wären, und du tippst auf „Lesen“. Leere Seiten gehen nicht mit.
+- **Fotos und Scans:** Gemini liest bis zu 25 Seiten mit einer Anfrage. Von selbst passiert das nur direkt nach dem Hinzufügen und nur, wenn eine Anfrage reicht. Sonst steht im Ordner, wie viele es wären, und du tippst auf „Lesen“. Leere Seiten gehen nicht mit.
 - **Themenliste:** eine Anfrage für den ganzen Ordner. Eine Themenliste der Lehrkraft im Ordner hat Vorrang. Ohne lesbaren Text geht keine Anfrage raus, und du siehst den Grund.
 - **An jedem Blatt steht:** gelesen, liest gerade Seite x von y, was offen ist, oder der Fehler mit Grund.
 - **Wiederholungen:** höchstens eine. Bei Überlastung nach 5 Sekunden Pause, bei vollem Limit gleich mit dem anderen Modell. Danach nur noch, wenn du tippst.
-- **Modelle:** Lesen, Themen, Vokabeln und Aufnahmen laufen über Flash-Lite (etwa 500 am Tag). Nur Rechnungen prüfen, Stunden auswerten und Stunden ohne Live nehmen das stärkere Modell (etwa 20 am Tag).
+- **Modelle:** Lesen, Vokabeln und Aufnahmen laufen über Flash-Lite (etwa 500 am Tag). Themenliste (seit Version 10), Rechnungen prüfen, Stunden auswerten und Stunden ohne Live nehmen das stärkere Modell (etwa 20 am Tag).
 - **Ganzer Ordner:** eigener Knopf. Jedes PDF wird ein Blatt, doppelte werden übersprungen.
 - **Einstellungen:** zweiter Zähler „Andere Anfragen heute“ und unter „Hilfe“ das Fehlerprotokoll (letzte 20, mit „Kopieren“). Schlüssel, Inhalte und Dateinamen stehen nicht drin.
 
 **Getestet** mit erzeugten PDFs (60 Seiten Text, 45 Seiten Scan mit über 8 MB, gemischt, kaputt, Ordner mit 16 Dateien) und einmalig lokal mit zwei echten PDFs (43 und 79 Seiten): alles gelesen, 2 Anfragen für Bilder und Themenliste zusammen. Gemini war dabei nachgebaut, Safari und der Speicher eines echten iPads lassen sich hier nicht prüfen.
-
-## Version 9 testen, ohne viel zu verbrauchen (höchstens 2 Anfragen)
-1. App ganz schließen und neu öffnen, bis unten „Version 9“ steht (manchmal braucht es zwei Starts).
-2. Einstellungen: Wie viele „Andere Anfragen heute“ stehen da? Merken.
-3. Fach → Ordner. Das vorhandene PDF liest sich von selbst (**0 Anfragen**). Danach steht dort, wie viele Seiten gelesen sind.
-4. „Datei“ oder „Ordner“ → weitere PDFs dazu. Text-PDFs: **0 Anfragen**. Fotos und Scans: höchstens 1.
-5. Arbeit vorbereiten → „Aus dem Ordner“: **1 Anfrage**, dann kommt die Themenliste.
-6. „Lesen“ bei den Bildseiten nur, wenn wichtige Seiten fehlen: 1 Anfrage pro 20 Seiten.
-7. Zähler in den Einstellungen mit AI Studio vergleichen.
-8. Klappt etwas nicht: Einstellungen → Fehlerprotokoll → „Kopieren“ und Claude schicken.
 
 ## App-Link
 **https://rubexskill.github.io/schule/** (geht erst, wenn Pages an ist, siehe Schritt 1)
@@ -85,7 +122,7 @@ Zum Weitermachen reicht: „mach weiter“. Dann `GESCHMACK.md` und diese Datei 
 **So prüfst du es (2 Minuten):** Führ ein Gespräch mit etwa 10 Antworten. In den Einstellungen steht dann z. B. „1 Verbindung, 10 Antworten“. Vergleich das mit „RPD“ bei `gemini-live-1` in [AI Studio](https://aistudio.google.com/rate-limit). Steht dort 1, stimmt der Zähler. Steht dort etwa 10, sag mir Bescheid, dann stelle ich ihn auf Antworten um.
 
 ## Was noch fehlt oder ungeprüft ist
-- **Das Live-Gespräch ist noch nie mit echtem Gemini-Schlüssel gelaufen.** Es ist nur gegen eine nachgebaute Gegenstelle getestet, ebenso das neue Lesen aus Version 9.
+- **Version 10 ist nur gegen ein nachgebautes Gemini getestet.** Ob Live die Handschrift jetzt wirklich sicher liest, zeigt erst deine nächste Stunde. Version 9 lief auf dem iPad, auch eine echte Live-Stunde.
 - **Von mir nie auf echtem iPad, iPhone oder mit echtem Pencil getestet**, nur in Chromium mit nachgeahmtem Stift. Safari kann sich bei Mikrofon, Ton und Tastatur anders verhalten. Bitte zuerst prüfen: Stiftgefühl, Handballen, ob der Lehrer zu hören ist.
 - Sprechen in Vokabeln und Themenliste geht auf manchen iPads nicht in der Home-Bildschirm-App. Dann kommt ein Hinweis und du tippst oder nimmst das Mikrofon der Tastatur.
 - Ohne Live liest das iPad die Antworten mit seiner eigenen Stimme vor. Das klingt schlechter.

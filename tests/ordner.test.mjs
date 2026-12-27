@@ -50,11 +50,13 @@ const eintraege = s => s.evaluate(() => import('./js/speicher.js').then(m => m.h
 const text = (s, id) => s.evaluate(id => Promise.all([import('./js/speicher.js'), import('./js/texte.js')]).then(async ([S, T]) => [...await T.ladeText(S.hole('schule-daten/physik/index.json').eintraege.find(e => e.id === id))]), id);
 const protokoll = s => s.evaluate(() => import('./js/protokoll.js').then(m => m.protokoll().map(e => `${e.wo}: ${e.grund}`)));
 const auf = (mehr = {}) => seite(b, S.url, { schluessel: 's'.repeat(30), dokumente: dokumente(), hash: '#fach=physik&ordner', ...mehr });
-const THEMEN = { themen: ['Netzwerke', 'Protokolle'], ausgelassen: '', blaetter: [] };
+// Wie Gemini antwortet: blatt ist die Nummer aus der Anfrage
+const T1 = (titel, seite, bereich = '', umfasst = '') => ({ bereich, titel, umfasst, quellen: seite ? [{ blatt: 1, seite, stelle: `Stichwort${seite} steht nur hier.` }] : [] });
+const THEMEN = { themen: [T1('Netzwerke', 47), T1('Protokolle')], ausgelassen: '', blaetter: [] };
 const TAGESLIMIT = { status: 429, json: { error: { code: 429, status: 'RESOURCE_EXHAUSTED', message: 'Quota', details: [{ violations: [{ quotaId: 'GenerateRequestsPerDayPerProjectPerModel-FreeTier' }] }] } } };
 
 test('Großes Text-PDF: alle Seiten auf dem Gerät gelesen, keine Anfrage; Themenliste mit genau einer', async () => {
-  const g = new FalschesGitHub(alsDateien(dokumente())), k = new FalschesGemini(() => THEMEN);
+  const g = new FalschesGitHub(alsDateien(dokumente())), k = new FalschesGemini(d => { const nr = Number(/BLATT (\d+): Skript/.exec(JSON.stringify(d))[1]); return { ...THEMEN, themen: THEMEN.themen.map(t => ({ ...t, quellen: t.quellen.map(q => ({ ...q, blatt: nr })) })) }; });
   const s = await auf({ github: g, token: 'github_pat_test', dokumente: {}, gemini: k });
   await rein(s, [pdf('Skript.pdf', textPdf)]);
   await s.waitForSelector(`.lstand.gut >> text=Gelesen · ${TEXTSEITEN} Seiten`);
@@ -66,34 +68,38 @@ test('Großes Text-PDF: alle Seiten auf dem Gerät gelesen, keine Anfrage; Theme
   await s.evaluate(() => import('./js/sync.js').then(m => m.gleicheAlles()));
   assert.match(String(g.dateien[e.text]), /=== Seite 60 ===/);
   assert.equal(g.json('schule-daten/physik/index.json').eintraege.find(x => x.id === e.id).seiten, TEXTSEITEN);
-  // Themenliste: eine Anfrage, Flash-Lite, alle Seiten drin
+  // Themenliste: eine Anfrage an das starke Modell, alle Seiten drin
   await s.evaluate(() => { location.hash = '#fach=physik&arbeit=frei'; });
   await s.click('[data-akt=themenOrdner]');
   await s.waitForSelector('.themazeile');
-  assert.deepEqual(k.anfragen.map(a => a.modell), ['gemini-3.5-flash-lite']);
+  assert.deepEqual(k.anfragen.map(a => a.modell), ['gemini-helium']);
   const anfrage = JSON.stringify(k.anfragen[0].daten).replaceAll('\\n', ' ');
   for (const n of [1, 30, TEXTSEITEN]) assert.ok(anfrage.includes(`Stichwort${n} `), 'Seite ' + n);
   for (const geheim of ['GEHEIM-NOTIZ', 'github_pat', 'lernstand', 's'.repeat(30)]) assert.ok(!anfrage.includes(geheim), geheim);
+  // Die Quelle lässt sich antippen, die Stelle ist markiert
+  assert.match(await s.locator('.themazeile .quellknopf').first().innerText(), /Seite 47/);
+  await s.locator('.themazeile .quellknopf').first().click();
+  await s.waitForSelector('.vergleich .stelle');
   // Der Lehrer bekommt die passende Seite, nicht nur den Anfang
   assert.match(await s.evaluate(() => import('./js/auftrag.js').then(m => m.stoff('physik', { themen: ['Stichwort47'] }))), /\(Seite 47\)/);
   // Zähler für normale Anfragen
   await s.keyboard.press('Escape'); await s.evaluate(() => import('./js/akt.js').then(m => m.aktionen.einstellungen()));
-  assert.match(await s.locator('[data-normal]').innerText(), /Flash-Lite 3\.5: 1, noch etwa 499\s+1/);
+  assert.match(await s.locator('[data-normal]').innerText(), /noch etwa 19\s+1/);
   assert.match(await s.locator('[data-live]').innerText(), /noch 20 von 20/);
   await fertig(s);
 });
 
-test('Großer Scan: nichts geht ungefragt raus, dann 20 Seiten pro Anfrage, bis alles gelesen ist', async () => {
+test('Großer Scan: nichts geht ungefragt raus, dann 25 Seiten pro Anfrage, bis alles gelesen ist', async () => {
   const k = new FalschesGemini(d => gelesen(d)), s = await auf({ gemini: k });
   assert.ok(scanPdf.length > 8e6, 'Scan ist nur ' + scanPdf.length);
   await rein(s, [pdf('Scan.pdf', scanPdf)]);
   await s.waitForSelector(`.lstand.offen >> text=${SCANSEITEN} Bildseiten, noch nicht gelesen`);
   await s.waitForTimeout(500);
   assert.equal(k.anfragen.length, 0);
-  assert.match(await s.locator('.bilderkarte').innerText(), /etwa 3 Anfragen/);
+  assert.match(await s.locator('.bilderkarte').innerText(), /etwa 2 Anfragen/);
   await s.click('[data-akt=bilderLesen]');
   await s.waitForSelector('.lstand.gut', { timeout: 40e3 });
-  assert.deepEqual(k.anfragen.map(a => a.daten.contents[0].parts.filter(p => p.inlineData).length), [20, 20, 5]);
+  assert.deepEqual(k.anfragen.map(a => a.daten.contents[0].parts.filter(p => p.inlineData).length), [25, 20]);
   assert.ok(k.anfragen.every(a => JSON.stringify(a.daten).length < 18e6 && a.modell === 'gemini-3.5-flash-lite'));
   assert.equal((await text(s, (await eintraege(s))[0].id)).length, SCANSEITEN);
   await fertig(s);
@@ -118,7 +124,7 @@ test('Ganzer Ordner: jede Datei ein Blatt, Bildseiten gebündelt, Kaputtes mit G
   await s.evaluate(() => { location.hash = '#fach=physik&arbeit=frei'; });
   await s.click('[data-akt=themenOrdner]'); await s.waitForSelector('.themazeile');
   assert.equal(k.anfragen.length, 2);
-  assert.match(k.anfragen[1].daten.contents[0].parts[0].text, /BLATT 1: Themenliste Klausur/);
+  assert.match(JSON.stringify(k.anfragen[1].daten.contents), /BLATT 1: Themenliste Klausur/);
   await fertig(s);
 });
 
@@ -191,6 +197,59 @@ test('Altes, nie gelesenes PDF aus der Zentrale: Ordner öffnen reicht, ohne Anf
   assert.equal(g.gelesen.filter(x => x === p).length, 1);
   await s.reload(); await s.waitForSelector('.lstand.gut');
   assert.equal(k.anfragen.length, 0);
+  await fertig(s);
+});
+
+// Erfundenes Themenblatt: drei Bereiche, neun Themen, dazu zwei Seiten Stoff
+const BLATT = [['Segeln und Wind', ['Knoten: Achterknoten und Palstek', 'Windrichtungen: Luv und Lee unterscheiden', 'Vorfahrtsregeln (Binnen)']], ['Küche', ['Teigarten: Hefe- und Mürbeteig', 'Garmethoden', 'Vorrat und Lagerung']], ['Garten', ['Kompost', 'Fruchtfolge: vier Felder', 'Werkzeugpflege']]], NAMEN = BLATT.flatMap(x => x[1].map(t => t.split(':')[0]));
+let themenPdf;
+const baueThemenPdf = async () => {
+  if (themenPdf) return themenPdf;
+  const p = await (await b.newContext()).newPage();
+  await p.setContent(`<style>section{break-after:page;font:15px sans-serif}</style><section>${absatz(1)}<p>Der Palstek ist eine feste Schlinge, die sich nicht zuzieht.</p></section><section><h1>Themenübersicht zur Klausur</h1><p>Das solltet ihr können.</p>${BLATT.map(([t, P], i) => `<h2>${i + 1} ${t}</h2>${P.map(x => `<p>• ${x}</p>`).join('')}`).join('')}</section><section>${absatz(3)}<p>Bei der Fruchtfolge wechseln vier Felder jedes Jahr.</p></section>`);
+  themenPdf = await p.pdf({ format: 'A4' }); await p.context().close();
+  return themenPdf;
+};
+const listeIn = s => s.locator('.themazeile textarea').evaluateAll(l => l.map(x => x.value));
+
+test('Themenblatt: selbst erkannt, kurz gefragt, wörtlich und vollständig, auch wenn Gemini schlampt', async () => {
+  // Gemini lässt weg, benennt um, vertauscht und erfindet eine Seite
+  const k = new FalschesGemini((d, m, u, BLATTNR = Number(/BLATT (\d+): Skript/.exec(JSON.stringify(d))[1])) => ({ ausgelassen: '', blaetter: [], themen: [T1('Fruchtfolge im Garten', 0, 'Garten'), { ...T1('Knotenkunde', 0, 'Segeln und Wind', 'Achterknoten und Palstek'), quellen: [{ blatt: BLATTNR, seite: 1, stelle: 'Der Palstek ist eine feste Schlinge' }, { blatt: BLATTNR, seite: 99, stelle: '' }] }, T1('Raumfahrt', 0)] }));
+  const s = await auf({ gemini: k });
+  await rein(s, [pdf('Skript.pdf', await baueThemenPdf())]); await s.waitForSelector('.lstand.gut');
+  await s.waitForSelector('text=Ist das eure Themenliste?');
+  assert.equal(k.anfragen.length, 0);                       // Erkennen kostet nichts
+  await s.evaluate(() => { location.hash = '#fach=physik&arbeit=frei'; });
+  await s.click('[data-akt=themenOrdner]');
+  await s.click('[data-ja]'); await s.waitForSelector('.themazeile');
+  assert.deepEqual(await listeIn(s), NAMEN);
+  assert.equal(k.anfragen.length, 1);
+  const teile = k.anfragen[0].daten.contents[0].parts, bild = teile.find(p => p.inlineData);
+  assert.equal(bild.mediaResolution.level, 'MEDIA_RESOLUTION_ULTRA_HIGH');
+  assert.match(await s.locator('.vergleich').innerText(), /Seite 2 von 3/);        // das Original liegt daneben
+  const q = await s.locator('.themazeile').first().locator('.quellknopf').allInnerTexts();
+  assert.deepEqual(q.map(x => x.trim()), ['Seite 1']);                                // Seite 99 gibt es nicht
+  // Löschen, umbenennen, ergänzen
+  await s.locator('.themazeile [data-weg]').first().click();
+  await s.waitForTimeout(400);
+  assert.equal((await listeIn(s)).length, NAMEN.length - 1);
+  await s.fill('[data-neu]', 'Ganz neu'); await s.click('.blatt [data-ok]'); await s.waitForSelector('.vthema');
+  const kl = await s.evaluate(() => import('./js/speicher.js').then(m => JSON.stringify(m.hole('schule-daten/physik/index.json').vorbereitungen)));
+  for (const n of [...NAMEN.slice(1), 'Ganz neu']) assert.ok(kl.includes(n), n + ' fehlt nach dem Sichern');
+  // Beim nächsten Mal wird nicht wieder gefragt, welches Blatt es ist
+  await s.evaluate(() => import('./js/themen-ki.js').then(m => { window.tb = m.themenblattVon('physik'); }));
+  assert.deepEqual(await s.evaluate(() => window.tb.seiten), [2]);
+  await fertig(s);
+});
+
+test('Themenblatt, aber Gemini antwortet nicht: Die Liste steht trotzdem vollständig da', async () => {
+  const k = new FalschesGemini(() => ({ status: 503, json: { error: { code: 503, status: 'UNAVAILABLE' } } })), s = await auf({ gemini: k });
+  await rein(s, [pdf('Skript.pdf', await baueThemenPdf())]); await s.waitForSelector('.lstand.gut');
+  await s.evaluate(() => { location.hash = '#fach=physik&arbeit=frei'; });
+  await s.click('[data-akt=themenOrdner]'); await s.click('[data-ja]');
+  await s.waitForSelector('.themazeile', { timeout: 20e3 });
+  assert.deepEqual(await listeIn(s), NAMEN);
+  assert.ok(k.anfragen.length <= 2);
   await fertig(s);
 });
 

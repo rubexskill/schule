@@ -1,5 +1,6 @@
 // Bilder aus Dateien: verkleinern, drehen, PDF-Seiten rendern, Bild für das Whiteboard laden.
 import { holeDatei } from './dateien.js';
+import { zeilenMitLage } from './pdftext.js';
 
 /** Datei aus dem Ordner als fertig entpacktes Bild. „pfad.pdf#2“ = Seite 2 eines PDFs. */
 const fertig = new Map();
@@ -45,11 +46,30 @@ export const pdfSeite = (pfad, nr, breite) => mitPdf(pfad, async d => {
     return c;
   } finally { s.cleanup(); }
 });
-/** Text einer Seite, direkt aus dem PDF. Leer bei Scans. */
-export const pdfText = (pfad, nr) => mitPdf(pfad, async d => {
+/** Was in einem PDF auf der Seite steht: stuecke = [Text, Schrift, Zeilenende], hand = viel frei Gezeichnetes (Handschrift aus Notiz-Apps), bild = Fotos darin */
+export const pdfInhalt = (pfad, nr) => mitPdf(pfad, async d => {
   const s = await d.getPage(nr);
-  try { return (await s.getTextContent()).items.map(x => (x.str ?? '') + (x.hasEOL ? '\n' : '')).join('').replace(/[ \t]+/g, ' ').replace(/ ?\n ?/g, '\n').replace(/\n{3,}/g, '\n\n').trim(); }
-  finally { s.cleanup(); }
+  try {
+    const stuecke = (await s.getTextContent()).items.filter(x => x.str != null).map(x => [x.str, x.fontName, !!x.hasEOL]);
+    let hand = 0, bild = 0;
+    try {
+      const { OPS } = await pdfjs(), l = await s.getOperatorList();
+      l.fnArray.forEach((f, i) => {
+        if (f === OPS.paintImageXObject || f === OPS.paintInlineImageXObject || f === OPS.paintImageMaskXObject) bild++;
+        // Ein Rechteck oder eine Tabellenlinie hat 13 Werte, ein Handschriftstrich oft Hunderte
+        if (f === OPS.constructPath) hand += Math.max(0, (l.argsArray[i]?.[1]?.[0]?.length ?? 0) - 13);
+      });
+    } catch { /* dann eben nur der Text */ }
+    return { stuecke, hand: hand > 2500, bild: bild > 0 };
+  } finally { s.cleanup(); }
+});
+/** Zeilen einer Seite mit ihrer Lage (0–1), zum Markieren einer Stelle */
+export const pdfZeilen = (pfad, nr) => mitPdf(pfad, async d => {
+  const s = await d.getPage(nr);
+  try {
+    const v = s.getViewport({ scale: 1 }), [a, b, c, e, f, g] = v.transform;
+    return zeilenMitLage((await s.getTextContent()).items.filter(x => x.str != null).map(x => { const [X, Y] = [x.transform[4], x.transform[5]]; return { str: x.str, x: a * X + c * Y + f, y: b * X + e * Y + g, w: x.width, h: x.height || Math.hypot(x.transform[2], x.transform[3]) || 10, ende: x.hasEOL }; }), v.width, v.height);
+  } finally { s.cleanup(); }
 });
 /** Steht auf dem Bild überhaupt etwas? (Leere Rückseiten nicht an Gemini schicken) */
 export function istLeer(c) {

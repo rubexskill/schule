@@ -100,6 +100,39 @@ test('Live-Zähler: Googles Tag beginnt um Mitternacht in Kalifornien', async ()
   assert.equal(tagesende(Date.UTC(2026, 11, 28, 7, 30, 12, 345)), Date.UTC(2026, 11, 28, 8, 0));
 });
 
+test('PDF-Text: kaputte Doppelbuchstaben werden repariert, Zeichensalat erkannt, Heiles bleibt', async () => {
+  const P = await import('../js/pdftext.js');
+  const satz = t => [[t, 'F1', true]], S = [satz('Die Posi(on des Schi>s (auf der Karte)'), satz('Informa(onen zur Produk(on'), satz('Ein Begri> für Sto>e'), satz('Die Kra8 der Reak(on'), satz('Scha8 und Kra8'), satz('Bei https://beispiel.de/a(b bleibt alles')], g = P.lerneSchrift(S);
+  assert.equal(P.seitenText(S[0], g), 'Die Position des Schiffs (auf der Karte)');
+  assert.equal(P.seitenText(S[1], g), 'Informationen zur Produktion');
+  assert.equal(P.seitenText(S[5], g), 'Bei https://beispiel.de/a(b bleibt alles');
+  const heil = satz('Es gilt f(x) = 3x und m:n, siehe TeamNr 4'); assert.equal(P.seitenText(heil, P.lerneSchrift([heil])), heil[0][0]);
+  assert.ok(P.pruefe('ŽŽƚƐďĂƵ ŝŵ ,ĂĨĞŶ ƵŶĚ ĂŶ ĚĞƌ <ƺƐƚĞ '.repeat(6)).kaputt);
+  assert.ok(!P.pruefe('Der Wert α ist größer als β, also x → ∞. '.repeat(20)).kaputt);
+});
+
+test('Stelle auf der Seite finden: auch ungenau zitiert, aber nichts Erfundenes', async () => {
+  const P = await import('../js/pdftext.js');
+  const Z = ['Der Palstek ist eine feste Schlinge.', 'Er zieht sich unter Last nicht zu.', 'Der Achterknoten sichert das Ende der Leine.'].map((t, i) => ({ t, x0: .1, y0: .1 + i * .05, x1: .8, y1: .13 + i * .05 }));
+  assert.equal(P.findeStelle(Z, 'Er zieht sich unter Last nicht zu')?.von, 1);
+  assert.equal(P.findeStelle(Z, 'Achterknoten sichert das Ende einer Leine')?.von, 2);
+  assert.equal(P.findeStelle(Z, 'Der Mond umkreist die Erde in einem Monat'), null);
+});
+
+test('Themenblatt: erkennen, wörtlich auslesen, Fehler der KI berichtigen', async () => {
+  const T = await import('../js/themenblatt.js');
+  const blatt = 'Themenübersicht zur Klausur\nDas solltet ihr können.\n1 Segeln\n• Knoten: Achterknoten und Pal-\nstek\n• Wind: Luv und Lee\n2 Küche\n• Teigarten: Hefe- und\nMürbeteig\n• Garmethoden: Dünsten, Braten';
+  assert.equal(T.istThemenblatt(blatt), 2);
+  assert.equal(T.istThemenblatt('Inhaltsverzeichnis\nThemenübersicht\n1 Eins ........ 3\n2 Zwei ........ 4\n3 Drei ........ 5'), 0);
+  assert.equal(T.istThemenblatt('Arbeitsblatt 4\nDer Wind weht aus Westen.\nAufgabe 1 (3 P)\nAufgabe 2 (4 P)'), 0);
+  const g = T.leseGeruest(blatt);
+  assert.deepEqual(g.map(x => [x.bereich, x.titel, x.umfasst]), [['Segeln', 'Knoten', 'Achterknoten und Palstek'], ['Segeln', 'Wind', 'Luv und Lee'], ['Küche', 'Teigarten', 'Hefe- und Mürbeteig'], ['Küche', 'Garmethoden', 'Dünsten, Braten']]);
+  const r = T.gleicheAb(g, [{ titel: 'Die Garmethoden', umfasst: '', quellen: [{ id: 'a', seite: 3 }] }, { titel: 'Knotenkunde', umfasst: 'Achterknoten und Palstek', quellen: [] }, { titel: 'Raumfahrt', umfasst: '', quellen: [] }]);
+  assert.deepEqual(r.themen.map(t => t.titel), ['Knoten', 'Wind', 'Teigarten', 'Garmethoden']);
+  assert.deepEqual([r.ergaenzt, r.zusaetzlich], [['Wind', 'Teigarten'], ['Raumfahrt']]);
+  assert.equal(r.themen[3].quellen[0].seite, 3);
+});
+
 test('Kein Schlüssel im Code', () => {
   for (const d of alleDateien().filter(d => /\.(js|mjs|html|md|json|css)$/.test(d) && !d.startsWith('vendor'))) assert.doesNotMatch(fs.readFileSync(path.join(W, d), 'utf8'), /AIza[\w-]{20,}|github_pat_\w{20,}|ghp_\w{20,}/, d);
 });

@@ -1,16 +1,24 @@
 // Vorbereitung auf eine Arbeit: Themen mit Stand. Den Stand setzt der Lehrer nach einer Stunde, nie der Schüler selbst.
-// Liegt in schule-daten/<fach>/index.json unter `vorbereitungen`: { id (= Klausur oder eigene), titel, art, themen: [{ id, titel, stand, geuebt }] }
+// Liegt in schule-daten/<fach>/index.json unter `vorbereitungen`: { id (= Klausur oder eigene), titel, art, themen: [{ id, titel, stand, geuebt, bereich, umfasst, quellen: [{ id, seite, stelle }] }] }
 import { finde, speichere, ordnerPfad } from './speicher.js';
 import { klausur, klausurThemen, lernstand, setzeLernstand } from './lernen.js';
 import { neueId, klemme } from './hilfe.js';
 
-const norm = t => String(t).toLowerCase().replace(/[^a-zäöüß0-9]+/g, ' ').trim();
+export const norm = t => String(t).toLowerCase().replace(/[^a-zäöüß0-9]+/g, ' ').trim();
 export const vorbereitung = (fach, id) => (id ? finde(ordnerPfad(fach), 'vorbereitungen', id) : undefined);
-/** Themenliste setzen. Was es schon gab, behält seinen Stand. */
-export function setzeThemen(fach, id, titel, mehr = {}) {
-  const alt = vorbereitung(fach, id), da = new Map((mehr.themen ?? alt?.themen ?? []).map(t => [norm(t.titel), t])), gesehen = new Set();
-  const themen = titel.map(t => String(t).trim()).filter(t => t && !gesehen.has(norm(t)) && gesehen.add(norm(t))).map(t => ({ id: neueId(), stand: null, ...da.get(norm(t)), titel: t }));
+/** Themenliste setzen (Titel oder { titel, id, bereich, umfasst, quellen }). Was es schon gab, behält seinen Stand, auch umbenannt. */
+export function setzeThemen(fach, id, liste, mehr = {}) {
+  const alt = vorbereitung(fach, id), da = mehr.themen ?? alt?.themen ?? [], gesehen = new Set();
+  const themen = eindeutig(liste.map(t => (typeof t === 'string' ? { titel: t } : t)).map(t => ({ ...t, titel: String(t.titel ?? '').trim() })).filter(t => t.titel)).filter(t => !gesehen.has(norm(t.titel)) && gesehen.add(norm(t.titel)))
+    .map(t => { const v = da.find(x => t.id && x.id === t.id) ?? da.find(x => norm(x.titel) === norm(t.titel)); return sauber({ id: neueId(), stand: null, ...v, ...t }); });
   return speichere(ordnerPfad(fach), 'vorbereitungen', { ...alt, ...mehr, id: id || neueId(), themen });
+}
+const sauber = t => { for (const k of ['bereich', 'umfasst']) if (!t[k]) delete t[k]; if (!t.quellen?.length) delete t.quellen; return t; };
+/** Zwei Themen mit demselben Namen in verschiedenen Bereichen („Grundbegriffe“) bekommen den Bereich dazu, sonst ginge eins verloren. */
+export function eindeutig(themen) {
+  const z = new Map();
+  for (const t of themen) z.set(norm(t.titel), (z.get(norm(t.titel)) ?? 0) + 1);
+  return themen.map(t => (z.get(norm(t.titel)) > 1 && t.bereich ? { ...t, titel: `${t.titel} (${t.bereich})` } : t));
 }
 /** Welches Thema der Liste ist gemeint? Erst gleich, dann enthalten, dann die meisten gemeinsamen Wörter. */
 export function passendesThema(themen, titel) {

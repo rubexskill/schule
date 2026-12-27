@@ -4,22 +4,26 @@
 import { Leitung } from './live.js';
 import { oeffneTon, alsWav } from './ton.js';
 import { frage, teil, gesperrtBis, LIVE, LimitFehler, KiFehler } from './gemini.js';
-import { anweisung, werkzeugeLive, werkzeugText, ANTWORT, PRUEFUNG, ordnerInhalt } from './auftrag.js';
+import { anweisung, werkzeugeLive, werkzeugText, ANTWORT, PRUEFUNG, HANDSCHRIFT, ordnerInhalt } from './auftrag.js';
 import { alsBase64, neueId, klemme } from './hilfe.js';
 import { geraet, lager } from './speicher.js';
 import { ladeKatex } from './schrift.js';
 import { holeDatei } from './dateien.js';
 import { ladeTexte } from './texte.js';
 import { alsJpeg, bildVon } from './bilder.js';
-import { HOEHE } from './strich.js';
+import { schreibfeld, inhaltsfeld, maleBlick } from './blick.js';
+import { quellenName } from './quelle.js';
+import { wo } from './lesen.js';
 
 const sitzungen = lager('sitzungen');
 const zahlen = l => (Array.isArray(l) ? l.map(Number) : []).filter(Number.isFinite);
 
 export class Stunde {
   /** h: { beiZustand(name), beiLaut(0–1), beiEnde(fehler), melde(text) } */
-  constructor({ brett, schrift, ziel, h }) {
-    Object.assign(this, { brett, schrift, ziel, h, id: neueId(), protokoll: [], zustand: '', karte: null, neu: true, zuletzt: 0, geaendert: 0, start: Date.now(), aktiv: Date.now(), letzte: [] });
+  constructor({ brett, schrift, ziel, h, quelle }) {
+    Object.assign(this, { brett, schrift, ziel, h, quelle, id: neueId(), protokoll: [], zustand: '', karte: null, neu: true, zuletzt: 0, geaendert: 0, start: Date.now(), aktiv: Date.now(), letzte: [] });
+    /** Welche Striche schon bekannt sind, und die neu geschriebenen der Reihe nach: { seite, id, t } */
+    this.gesehen = new Set(brett.seiten.flatMap(s => s.striche.map(x => x.id))); this.geschrieben = []; this.schriftOffen = false; this.schriftAb = 0; this.weit = true; this.weitZuletzt = 0; this.gelesen = new Map(); this.geleseneMale = 0;
     this.gruendlich = !!geraet.hole('gruendlich');
   }
   setze(z) { if (this.zustand !== z && !this.vorbei) { this.zustand = z; this.h.beiZustand(z); } }
@@ -58,6 +62,7 @@ export class Stunde {
       },
       h: {
         beiBereit: async (wieder, faden) => {
+          this.weit = true;
           this.setze('hoert');
           await this.sendeBild();
           if (!wieder) this.leitung.text('(Die Stunde beginnt jetzt. Begrüß ihn in einem Satz und fang an.)');
@@ -87,7 +92,7 @@ export class Stunde {
     let r;
     try { r = await this.tue(a.name, a.args ?? {}); } catch (e) { r = { fehler: e.message }; }
     if (this.abgebrochen.delete(a.id)) return;
-    const wichtig = ['genau_pruefen', 'ordner_lesen'].includes(a.name) || r.fehler;
+    const wichtig = ['genau_pruefen', 'ordner_lesen', 'lies_handschrift'].includes(a.name) || r.achtung || r.fehler;
     this.leitung?.antworte(a, typeof r === 'string' ? { ergebnis: r } : r, this.gruendlich ? undefined : wichtig ? 'WHEN_IDLE' : 'SILENT');
   }
 
@@ -104,8 +109,10 @@ export class Stunde {
     this.setze('denkt');
     this.laeuft = new AbortController();
     try {
-      const b = await this.macheBild();
-      const a = await frage([...(wav ? [await teil(wav)] : []), await teil(b), text ?? 'Das Bild zeigt das Whiteboard jetzt. Antworte auf das, was er sagt.'], {
+      // Erst der Überblick, dann die neueste Schrift in groß. Stellen (box_2d) gelten im letzten Bild.
+      const bilder = [await teil(await this.macheBild('ueberblick'))], gross = await this.macheBild('absatz', 1400);
+      if (gross) bilder.push(await teil(gross));
+      const a = await frage([...(wav ? [await teil(wav)] : []), ...bilder, ...(this.nachtrag ? [this.nachtrag] : []), text ?? `${gross ? 'Die Bilder zeigen' : 'Das Bild zeigt'} das Whiteboard jetzt. Antworte auf das, was er sagt.`], {
         art: 'klug', wofuer: 'Stunde ohne Live', denken: this.gruendlich ? 'medium' : 'low', schema: ANTWORT, verlauf: this.verlauf.slice(-16), signal: this.laeuft.signal,
         system: `${anweisung(this.ziel, { live: false })}\n\nANTWORT\nDu hörst seine Aufnahme und antwortest als JSON. „sprechen“ wird vorgelesen. Unter „tafel“ stehen deine Handgriffe am Whiteboard:\n${werkzeugText()}`,
       });
@@ -113,8 +120,9 @@ export class Stunde {
       if (a.gehoert) this.notiere('schueler', a.gehoert);
       if (a.sprechen) this.notiere('lehrer', a.sprechen);
       const hand = Array.isArray(a.tafel) ? a.tafel : [];
+      this.nachtrag = '';
       this.verlauf.push({ role: 'user', parts: [{ text: a.gehoert || text || '(schaut aufs Whiteboard)' }] }, { role: 'model', parts: [{ text: JSON.stringify({ sprechen: a.sprechen ?? '', tafel: hand.map(x => ({ werkzeug: x.werkzeug, text: x.text ?? x.latex ?? x.titel })) }) }] });
-      for (const x of hand) try { await this.tue(x.werkzeug, x); } catch (e) { console.warn('Handgriff', x.werkzeug, e.message); }
+      for (const x of hand) try { const r = await this.tue(x.werkzeug, x); if (r?.achtung) this.nachtrag += `(${r.achtung}) `; } catch (e) { console.warn('Handgriff', x.werkzeug, e.message); this.nachtrag += `(${x.werkzeug} ging nicht: ${e.message}) `; }
       if (a.sprechen) await this.sprich(a.sprechen);
       if (!this.vorbei) this.setze('hoert');
     } catch (e) {
@@ -164,6 +172,8 @@ export class Stunde {
 
   // ── Sehen ───────────────────────────────────────────────
   merkeAenderung() { this.neu = true; this.geaendert = this.aktiv = Date.now(); }
+  /** Andere Seite, anderer Ausschnitt oder der Lehrer hat selbst geschrieben: Dann braucht er wieder den Überblick. */
+  merkeAnsicht() { this.neu = this.weit = true; }
   tick() {
     const j = Date.now();
     // Nie, solange der Stift aufliegt: Das Bild kostet kurz Rechenzeit, zwischen zwei Strichen merkt man das nicht.
@@ -173,26 +183,50 @@ export class Stunde {
     if (j - this.aktiv > 12 * 60e3) { this.h.melde('12 Minuten war es still, darum ist die Stunde beendet.'); this.beende(); }
     if (j - (this.gesichert ?? 0) > 10e3 && this.protokoll.length) { this.gesichert = j; this.sichere(); }
   }
-  async macheBild(kante = 1024) {
-    const a = this.brett.ansicht, w0 = Math.max(0, (a.links - a.x) / a.s), w1 = Math.min(1000, (a.breite - a.x) / a.s), h0 = Math.max(0, -a.y / a.s), h1 = (a.hoehe - a.y) / a.s, k = kante / Math.max(w1 - w0, h1 - h0);
-    const c = Object.assign(document.createElement('canvas'), { width: Math.round((w1 - w0) * k), height: Math.round((h1 - h0) * k) }), g = c.getContext('2d', { alpha: false });
-    g.fillStyle = '#2A2A2E'; g.fillRect(0, 0, c.width, c.height);
-    const [von, bis] = this.brett.sichtbar(), oben = [];
-    for (let i = von; i <= bis; i++) {
-      const t = this.brett.topVon(i); oben.push([i, t]);
-      g.save(); g.beginPath(); g.rect(0, (t - h0) * k, c.width, HOEHE * k); g.clip();
-      this.brett.male(g, i, [w0, h0 - t, w1, h1 - t], k, (cc, s) => this.schrift.maleInBild(cc, s));
-      g.restore();
+  /** Neue Striche mit Uhrzeit merken. schriftOffen = im Live-Gespräch noch nicht groß gezeigt */
+  sammleFrisches() {
+    const t = Date.now();
+    for (const s of this.brett.seiten) for (const x of s.striche) if (!this.gesehen.has(x.id)) { this.gesehen.add(x.id); if (x.w !== 'marker') { this.geschrieben.push({ seite: s.id, id: x.id, t }); this.schriftOffen = true; } }
+    if (this.geschrieben.length > 1500) this.geschrieben.splice(0, 500);
+  }
+  /** Ausschnitt mit der Schrift, die seit `ab` dazukam: { i, feld } oder null, wenn dort nichts (mehr) steht */
+  schriftfeld(ab, max) {
+    this.sammleFrisches();
+    const seite = this.geschrieben.at(-1)?.seite, i = this.brett.seiten.findIndex(s => s.id === seite);
+    const feld = i >= 0 && schreibfeld(this.brett.seiten[i].striche, new Set(this.geschrieben.filter(g => g.seite === seite && g.t >= ab).map(g => g.id)), max);
+    return feld ? { i, feld } : null;
+  }
+  /**
+   * 'schrift'     das zuletzt Geschriebene in groß, eine bis drei Zeilen (null, wenn es nichts gibt)
+   * 'absatz'      alles, was in den letzten Minuten entstanden ist
+   * 'inhalt'      alles Geschriebene auf dem Bildschirm, ohne die leeren Ränder
+   * 'ueberblick'  der Bildschirm, wie er ist: So sieht der Lehrer auch, wo noch Platz ist
+   */
+  async macheBild(art = 'ueberblick', kante = art === 'schrift' ? 1024 : art === 'ueberblick' ? 1280 : 1800) {
+    let was;
+    if (art === 'schrift' || art === 'absatz') {
+      const f = art === 'schrift' ? this.schriftfeld(this.schriftAb) : this.schriftfeld(Date.now() - 4 * 60e3, 800);
+      if (!f) return null;
+      was = { raster: f.feld, seiten: [[f.i, 0]], titel: 'Zuletzt geschrieben', ganze: true };
+    } else {
+      const a = this.brett.ansicht, oben = a.oben > 100 ? a.oben : 0, [von, bis] = this.brett.sichtbar();        // Liegt oben ein Blatt, sieht man das Whiteboard erst darunter.
+      const sicht = [Math.max(0, (a.links - a.x) / a.s), Math.max(0, (oben - a.y) / a.s), Math.min(1000, (a.breite - a.x) / a.s), (a.hoehe - a.y) / a.s], seiten = Array.from({ length: bis - von + 1 }, (_, n) => [von + n, this.brett.topVon(von + n)]);
+      was = { raster: (art === 'inhalt' && inhaltsfeld(this.brett, seiten, sicht)) || sicht, seiten, titel: 'Ganzes Whiteboard' };
     }
-    const b = await alsJpeg(c, .72);
+    const { c, karte } = maleBlick(this.brett, this.schrift, { ...was, kante }), b = await alsJpeg(c, .86);
     c.width = 0;
-    this.karte = { w0, h0, w: w1 - w0, h: h1 - h0, oben };
+    this.karte = karte;
     return b;
   }
+  /** Ein Bild für das Live-Gespräch. Kommt beides vor, geht erst der Überblick raus und eine Sekunde später die Schrift: Das letzte Bild ist das genaue. */
   async sendeBild() {
-    this.neu = false; this.zuletzt = Date.now();
-    const b = await this.macheBild();
-    if (!this.leitung?.bild(alsBase64(new Uint8Array(await b.arrayBuffer())))) this.neu = true;
+    this.sammleFrisches();
+    const jetzt = Date.now(), weit = this.weit || !this.schriftOffen || jetzt - this.weitZuletzt > 25e3;
+    this.zuletzt = jetzt; this.neu = false;
+    let b = weit ? null : await this.macheBild('schrift');
+    if (b) { this.schriftOffen = false; this.schriftAb = jetzt; } else { b = await this.macheBild(); this.weit = false; this.weitZuletzt = jetzt; if (!weit) this.schriftOffen = false; }
+    if (this.schriftOffen) this.neu = true;
+    if (!this.leitung?.bild(alsBase64(new Uint8Array(await b.arrayBuffer())))) this.neu = this.weit = true;
   }
   /** Stelle im Bild (0–1000) → Seite und Einheiten auf dem Whiteboard */
   stelle([t, l, u, r], karte = this.karte) {
@@ -207,7 +241,7 @@ export class Stunde {
     const S = this.schrift, bei = zahlen(a.bei), ort = bei.length === 2 && this.karte ? this.stelle([bei[0], bei[1], bei[0], bei[1]]) : null, wo = ort ? { seite: ort.i, bei: [ort.feld[0], ort.feld[1]] } : {};
     const merke = e => { this.letzte.push(e.id); return 'steht am Whiteboard'; };
     const text = String(a.text ?? '').trim();
-    this.neu = true;
+    if (!['lies_handschrift', 'ordner_lesen', 'genau_pruefen', 'zeige_quelle', 'quelle_schliessen'].includes(name)) this.merkeAnsicht();
     if (/[$]|\\\w/.test(text) || a.latex) await ladeKatex();
     switch (name) {
       case 'zeige_text': if (!text) throw new Error('Text fehlt'); return merke(S.schreibe({ art: 'text', text, b: 540 }, wo));
@@ -223,26 +257,63 @@ export class Stunde {
       }
       case 'wische_weg': if (a.was === 'seite') S.leere(this.brett.seiten[this.brett.aktuelleSeite()].id); else S.entferne([this.letzte.pop()]); return 'weggewischt';
       case 'neue_seite': { const i = this.brett.aktuelleSeite(), s = this.brett.seiten[i]; this.brett.neueSeite({ id: neueId(), papier: s.papier, grund: s.grund, striche: [], lehrer: [] }, i + 1); return 'leere Seite ist da'; }
+      case 'zeige_quelle': {
+        const e = ordnerInhalt(this.ziel.fach, a.blatt)?.e, stelle = String(a.stelle ?? '').trim();
+        if (!e?.dateien?.length) throw new Error('Dieses Blatt gibt es im Ordner nicht. Nimm eine Kennung aus dem Ordner, erfinde keine.');
+        const r = await this.quelle.zeige(e, Number(a.seite) || 1, stelle);
+        this.weit = this.neu = true;
+        return { ergebnis: `${quellenName(e, r.seite)} ist offen${r.gefunden ? ', die Stelle ist gelb markiert' : ''}`, ...(r.seite !== (Number(a.seite) || 1) && { achtung: `Die Stelle steht auf Seite ${r.seite}, nicht auf Seite ${a.seite}.` }), ...(stelle && !r.gefunden && { achtung: 'Die Stelle war auf der Seite nicht zu finden und ist nicht markiert. Behaupte nicht, dass sie dort steht. Sag ihm, wo auf der Seite er schauen soll, oder lies mit ordner_lesen nach.' }) };
+      }
+      case 'quelle_schliessen': this.quelle.zu(); this.weit = this.neu = true; return 'zu';
+      case 'lies_handschrift': return this.liesSchrift(!!a.alles);
       case 'genau_pruefen': return this.pruefe(String(a.frage ?? ''));
       case 'ordner_lesen': {
         const o = ordnerInhalt(this.ziel.fach, a.id);
         if (!o) throw new Error('Diese Kennung gibt es im Ordner nicht');
-        if (a.bild && o.e.dateien?.[0]) await this.zeigeBlatt(o.e.dateien[0]);
+        if (a.bild && o.e.dateien?.[0]) await this.zeigeBlatt(o.e, Number(a.seite) || 1);
         return o.text;
       }
       default: throw new Error('Dieses Werkzeug gibt es nicht');
     }
   }
-  async zeigeBlatt(pfad) {
-    const b = pfad.endsWith('.pdf') ? await alsJpeg(await bildVon(`${pfad}#1`), .75) : await holeDatei(pfad);
-    if (this.leitung?.bild(alsBase64(new Uint8Array(await b.arrayBuffer())))) { this.leitung.text('(Das letzte Bild zeigt das Blatt aus dem Ordner, nicht das Whiteboard.)'); this.zuletzt = Date.now() + 5000; }
+  async zeigeBlatt(e, seite) {
+    const [pfad, nr] = wo(e, seite);
+    if (!pfad) return;
+    const b = pfad.endsWith('.pdf') ? await alsJpeg(await bildVon(`${pfad}#${nr}`), .8) : await holeDatei(pfad);
+    if (this.leitung?.bild(alsBase64(new Uint8Array(await b.arrayBuffer())))) { this.leitung.text(`(Das letzte Bild zeigt „${quellenName(e, seite)}“ aus dem Ordner, nicht das Whiteboard.)`); this.zuletzt = Date.now() + 5000; }
+  }
+  /** Fragen zu Stellen, die man auch anders lesen könnte */
+  zweifel(a) { return (Array.isArray(a.unsicher) ? a.unsicher : []).map(u => String(u?.frage ?? '').trim() || (u?.moeglich?.length > 1 ? `Steht da ${u.moeglich.slice(0, 2).join(' oder ')}?` : '')).filter(Boolean).slice(0, 3); }
+  /** Die Handschrift von einem Lese-Modell Zeichen für Zeichen lesen lassen. Dasselbe wird nie zweimal gelesen, pro Stunde höchstens 40-mal. */
+  async liesSchrift(alles) {
+    const f = !alles && this.schriftfeld(Date.now() - 4 * 60e3, 800), sicht = this.brett.sichtbar();
+    const S = f ? [this.brett.seiten[f.i]] : this.brett.seiten.slice(sicht[0], sicht[1] + 1), k = `${f ? f.feld.map(Math.round) : 'alles'}|${S.map(s => s.striche.map(x => x.id).join()).join('|')}`;
+    if (!S.some(s => s.striche.length)) return 'Er hat noch nichts geschrieben.';
+    if (!this.gelesen.has(k)) {
+      if (this.geleseneMale >= 40) throw new Error('Für diese Stunde ist das genaue Lesen aufgebraucht. Lies im letzten Bild und frag nach, wenn du unsicher bist.');
+      this.geleseneMale++;
+      const vorher = this.karte, b = await this.macheBild(f ? 'absatz' : 'inhalt', 1600), p = await teil(b);
+      this.karte = vorher;                  // Der Lehrer selbst sieht dieses Bild nicht, seine Stellen gelten weiter im letzten
+      const lauf = frage([{ ...p, mediaResolution: { level: 'MEDIA_RESOLUTION_ULTRA_HIGH' } }, 'Lies die Handschrift des Schülers.'], { art: 'viel', wofuer: 'Handschrift lesen', schema: HANDSCHRIFT.schema, system: HANDSCHRIFT.system });
+      this.gelesen.set(k, lauf);
+      lauf.catch(() => this.gelesen.delete(k));
+      if (this.gelesen.size > 12) this.gelesen.delete(this.gelesen.keys().next().value);
+    }
+    let a;
+    try { a = await this.gelesen.get(k); }
+    catch (e) { throw new Error(`Das genaue Lesen ging nicht (${e.message}) Lies im letzten Bild und frag nach, wenn du unsicher bist.`); }
+    const Z = (Array.isArray(a.zeilen) ? a.zeilen : []).map(z => String(z?.text ?? z).trim()).filter(Boolean), F = this.zweifel(a);
+    return { da_steht: Z.length ? Z : 'nichts Lesbares', ...(a.skizze && { skizze: a.skizze }), ...(F.length ? { unsicher: F, anweisung: `Frag ihn das jetzt, bevor du weitermachst: ${F[0]}` } : { hinweis: 'Keine unsichere Stelle gemeldet.' }) };
   }
   async pruefe(was) {
-    const b = await this.macheBild(1600), karte = this.karte;
-    const a = await frage([await teil(b), was || 'Prüf, was der Schüler gerechnet oder geschrieben hat.'], { art: 'klug', wofuer: 'Lösung prüfen', denken: 'high', schema: PRUEFUNG.schema, system: PRUEFUNG.system });
+    const vorher = this.karte, p = await teil(await this.macheBild('inhalt')), karte = this.karte;
+    this.karte = vorher;
+    const a = await frage([{ ...p, mediaResolution: { level: 'MEDIA_RESOLUTION_ULTRA_HIGH' } }, was || 'Prüf, was der Schüler gerechnet oder geschrieben hat.'], { art: 'klug', wofuer: 'Lösung prüfen', denken: 'high', schema: PRUEFUNG.schema, system: PRUEFUNG.system });
+    const F = this.zweifel(a);
     let n = 0;
     for (const f of (a.fehler ?? []).slice(0, 4)) { const box = zahlen(f.box_2d); if (box.length === 4 && !this.vorbei) { const { i, feld } = this.stelle(box, karte); this.letzte.push(this.schrift.markiere(i, feld, { text: String(f.hinweis ?? '') }).id); n++; } }
-    return { ergebnis: a.ergebnis, stimmt: !!a.stimmt, fehler: (a.fehler ?? []).map(f => f.was), hinweis: n ? 'Die Fehler sind schon rot eingekringelt.' : '' };
+    if (n) this.merkeAnsicht();
+    return { ergebnis: a.ergebnis, stimmt: !!a.stimmt, ...(a.gelesen && { gelesen: a.gelesen }), fehler: (a.fehler ?? []).map(f => f.was), hinweis: n ? 'Die Fehler sind schon rot eingekringelt.' : '', ...(F.length && { unsicher: F, anweisung: `Zuerst nachfragen: ${F[0]}` }) };
   }
 
   // ── Mitschrift (nur Text, nur bis zur Auswertung) ───────

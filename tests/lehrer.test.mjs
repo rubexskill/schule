@@ -164,6 +164,74 @@ test('Falscher Schlüssel und kein Schlüssel: klare Meldung statt Schleife', as
   await fertig(t);
 });
 
+/** Ein erfundenes Blatt mit drei Seiten in den Ordner legen, nur auf dem Gerät → Kennung */
+const legeBlatt = async s => {
+  const p = await (await b.newContext()).newPage();
+  await p.setContent(['Knoten', 'Wind', 'Garten'].map((t, i) => `<section style="break-after:page;font:16px sans-serif"><h1>${t}</h1><p>Der ${i + 1}. Abschnitt handelt nur von diesem Thema.</p>${i === 1 ? '<p>Luv ist die Seite, von der der Wind kommt.</p><p>Lee ist die Seite, zu der er weht.</p>' : ''}<p>Ende vom Teil ${t}, mehr steht hier nicht.</p></section>`).join(''));
+  const pdf = [...await p.pdf({ format: 'A4' })]; await p.context().close();
+  await s.evaluate(async pdf => {
+    const [S, D, L] = await Promise.all([import('./js/speicher.js'), import('./js/dateien.js'), import('./js/lesen.js')]), pfad = 'schule-daten/physik/dateien/q1-1.pdf';
+    await D.legeAb(pfad, new Blob([new Uint8Array(pdf)], { type: 'application/pdf' }));
+    S.speichere('schule-daten/physik/index.json', 'eintraege', { id: 'q1', titel: 'Beispielskript', art: 'arbeitsblatt', datum: '2027-03-05', inhalt: '', themen: [], dateien: [pfad], ungelesen: true });
+    await L.nachDemHinzufuegen('physik', ['q1']);
+  }, pdf);
+};
+
+test('Lehrer zeigt die Quelle neben dem Whiteboard, markiert die Stelle und sagt ehrlich, wenn sie nicht da steht', async () => {
+  const live = new FalschesLive(), [s] = await auf({}, live), z = await zeiger(s);
+  await legeBlatt(s);
+  await s.click('.lehrerknopf'); await s.waitForSelector('[data-z=hoert]');
+  const ruf = async (name, args) => { const n = live.antworten.length; live.werkzeug(name, args); await bis(() => live.antworten.length > n, 'Antwort auf ' + name); return live.antworten.at(-1).response; };
+  // Falsche Seite genannt: die App findet die richtige
+  const r = await ruf('zeige_quelle', { blatt: 'q1', seite: 1, stelle: 'Luv ist die Seite, von der der Wind kommt' });
+  assert.match(r.ergebnis, /Seite 2 ist offen, die Stelle ist gelb markiert/); assert.match(r.achtung, /Seite 2, nicht auf Seite 1/);
+  await s.waitForSelector('.quellelinks .quelle .stelle'); await s.waitForTimeout(600);
+  const m = await s.locator('.quelle .stelle').boundingBox(), q = await s.locator('.quelle').boundingBox();
+  assert.ok(m.x >= q.x && m.x + m.width <= q.x + q.width + 1 && m.height < 40, JSON.stringify([m, q]));
+  // Daneben kann man weiterschreiben
+  const vorher = (await seiten(s))[0].striche.length;
+  await z.stift([[q.width + 150, 300], [q.width + 190, 330]]);
+  assert.equal((await seiten(s))[0].striche.length, vorher + 1);
+  assert.match((await ruf('zeige_quelle', { blatt: 'q1', seite: 3, stelle: 'Ein Satz über Vulkane und Lava, den niemand geschrieben hat' })).achtung, /nicht markiert/);
+  assert.match((await ruf('zeige_quelle', { blatt: 'gibtsnicht', seite: 1 })).fehler, /erfinde keine/);
+  await ruf('quelle_schliessen', {});
+  await s.waitForSelector('.quelle', { state: 'detached' });
+  assert.equal(await s.evaluate(() => import('./js/tafel.js').then(({ T }) => T.brett.ansicht.links)), 0);
+  await fertig(s);
+});
+
+test('Handschrift: Bild zeigt groß, was gerade geschrieben wurde, ohne Karo; Markierungen treffen; unsichere Stellen werden nachgefragt', async () => {
+  const live = new FalschesLive(), [s, k] = await auf({ antwort: () => ({ zeilen: [{ text: '4x' }], unsicher: [{ moeglich: ['4x', '4²'], frage: 'Steht da 4x oder 4 hoch 2?' }], skizze: '' }) }, live), z = await zeiger(s);
+  await z.stift([[200, 200], [240, 230]]);
+  await s.click('.lehrerknopf'); await s.waitForSelector('[data-z=hoert]');
+  await s.evaluate(() => import('./js/tafel.js').then(({ T }) => { const t = T.stunde, alt = t.macheBild.bind(t); window.arten = []; t.macheBild = async (...a) => { const r = await alt(...a); window.arten.push([a[0] ?? 'ueberblick', !!r]); return r; }; }));
+  await z.stift([[800, 500], [820, 540], [840, 500]]); await z.stift([[860, 500], [900, 540]]);
+  await bis(() => s.evaluate(() => window.arten.some(a => a[0] === 'schrift' && a[1])), 'Bild von der neuen Schrift', 9000);
+  await s.waitForTimeout(300);
+  const bild = await s.evaluate(async b => {
+    const i = await createImageBitmap(new Blob([Uint8Array.from(atob(b), z => z.charCodeAt(0))], { type: 'image/jpeg' })), c = new OffscreenCanvas(i.width, i.height), g = c.getContext('2d'); g.drawImage(i, 0, 0);
+    const d = g.getImageData(0, 40, i.width, i.height - 40).data; let x0 = 1e9, x1 = 0, grau = 0, dunkel = 0;
+    for (let n = 0; n < d.length; n += 4) { const x = (n / 4) % i.width; if (d[n] < 90) { dunkel++; x0 = Math.min(x0, x); x1 = Math.max(x1, x); } else if (d[n] > 150 && d[n] < 246) grau++; }
+    return { breit: (x1 - x0) / i.width, grau: grau / (d.length / 4), dunkel };
+  }, live.bilder.at(-1));
+  assert.ok(bild.breit > .15 && bild.dunkel > 500, 'Die Schrift ist zu klein: ' + JSON.stringify(bild));     // im ganzen Whiteboard wären es 8 %
+  assert.ok(bild.grau < .02, 'Karo ist noch im Bild: ' + bild.grau);
+  // box_2d bezieht sich auf dieses Bild und landet trotzdem an der richtigen Stelle
+  const [K, soll] = await s.evaluate(() => import('./js/tafel.js').then(({ T }) => { const a = T.brett.ansicht; return [T.stunde.karte, [800, 500, 900, 540].map((v, i) => (v - (i % 2 ? a.y : a.x)) / a.s)]; }));
+  const box = [(soll[1] - K.h0) / K.h, (soll[0] - K.w0) / K.w, (soll[3] - K.h0) / K.h, (soll[2] - K.w0) / K.w].map(v => Math.round(v * 1000));
+  live.werkzeug('markiere', { box_2d: box, art: 'fehler' });
+  await bis(async () => (await seiten(s))[0].lehrer?.length, 'Kreis');
+  const e = (await seiten(s))[0].lehrer[0];
+  assert.ok(e.x < soll[0] && e.x > soll[0] - 60 && e.x + e.b > soll[2] && e.x + e.b < soll[2] + 60, JSON.stringify([e, soll]));
+  // Genau lesen: eine Anfrage an Flash-Lite, beim zweiten Mal keine, solange nichts dazukommt
+  live.werkzeug('lies_handschrift', {}); await bis(() => live.antworten.length === 2, 'gelesen');
+  assert.match(live.antworten[1].response.anweisung, /Steht da 4x oder 4 hoch 2\?/); assert.equal(live.antworten[1].scheduling, 'WHEN_IDLE');
+  live.werkzeug('lies_handschrift', {}); await bis(() => live.antworten.length === 3, 'noch einmal gelesen');
+  assert.deepEqual(k.anfragen.map(a => a.modell), ['gemini-3.5-flash-lite']);
+  assert.equal(k.anfragen[0].daten.contents[0].parts.find(p => p.inlineData).mediaResolution.level, 'MEDIA_RESOLUTION_ULTRA_HIGH');
+  await fertig(s);
+});
+
 test('Schreiben bleibt flüssig, während der Lehrer zusieht (volle Seite, gedrosselter Prozessor)', async () => {
   const live = new FalschesLive(), [s] = await auf({ dichte: 2 }, live), z = await zeiger(s);
   await s.evaluate(async () => {
@@ -185,4 +253,4 @@ test('Schreiben bleibt flüssig, während der Lehrer zusieht (volle Seite, gedro
   await fertig(s);
 });
 
-describe('Lehrer', { concurrency: 2 }, () => { for (const [n, f] of liste) einzeln(n, { timeout: 45e3 }, f); });
+describe('Lehrer', { concurrency: 2 }, () => { for (const [n, f] of liste) if (!process.env.NUR || new RegExp(process.env.NUR).test(n)) einzeln(n, { timeout: 45e3 }, f); });

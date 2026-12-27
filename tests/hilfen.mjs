@@ -119,7 +119,7 @@ export async function bis(s, f, arg, ms = 10e3) {
 export function gelesen(daten, mehr = {}) {
   const B = new Map();
   for (const t of daten.contents.at(-1).parts) { const m = /^Blatt (\d+), Seite (\d+):$/.exec(t.text ?? ''); if (m) B.set(Number(m[1]), [...(B.get(Number(m[1])) ?? []), Number(m[2])]); }
-  return { blaetter: [...B].map(([nr, S]) => ({ nr, titel: 'Erkanntes Blatt', art: 'heft', themen: ['Eins'], seiten: S.map(seite => ({ seite, text: `Erfundener Text der Bildseite ${seite}.`, lesbar: true })), ...mehr })) };
+  return { blaetter: [...B].map(([nr, S]) => ({ nr, titel: 'Erkanntes Blatt', art: 'heft', themen: ['Eins'], seiten: S.map(seite => ({ seite, absaetze: [{ text: `Erfundener Text der Bildseite ${seite}.`, oben: 100, unten: 160, hand: true }], themenliste: false, lesbar: true })), ...mehr })) };
 }
 export const istBilder = d => /Es folgen \d+ Seite/.test(d?.contents?.at(-1).parts[0]?.text ?? '');
 

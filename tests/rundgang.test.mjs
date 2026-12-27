@@ -30,6 +30,13 @@ const pruefe = wurzel => {
   return aus;
 };
 const ORTE = [['', '.start'], ['#fach=physik', '.fachseite'], ['#fach=physik&ordner', '.ordnerseite'], ['#klausur=k-1', '.vthema'], ['#fach=mathe&test', '.grosse.zwei'], ['#fach=englisch&vokabeln', '.los']];
+/** Ein gemaltes Beispielbild als Blatt im Ordner */
+const blattDazu = s => s.evaluate(async () => {
+  const [S, D] = await Promise.all([import('./js/speicher.js'), import('./js/dateien.js')]), c = Object.assign(document.createElement('canvas'), { width: 800, height: 1130 }), pfad = 'schule-daten/physik/dateien/bild-1.png';
+  c.getContext('2d').fillRect(80, 80, 400, 30);
+  await D.legeAb(pfad, await new Promise(ok => c.toBlob(ok)));
+  S.speichere('schule-daten/physik/index.json', 'eintraege', { id: 'bild', titel: 'Beispielblatt mit langem Namen', art: 'arbeitsblatt', datum: '2027-03-05', inhalt: 'x', themen: ['x'], dateien: [pfad] });
+});
 const liste = [];
 for (const [name, groesse] of Object.entries(GROESSEN)) liste.push([name, async () => {
   const live = new FalschesLive(), k = new FalschesGemini(); k.beimVerbinden = ws => live.verbinde(ws);
@@ -43,6 +50,10 @@ for (const [name, groesse] of Object.entries(GROESSEN)) liste.push([name, async 
   await s.evaluate(() => { location.hash = '#klausur=k-1'; }); await s.waitForSelector('.vthema');
   await s.click('[data-akt=lernplanZeigen]'); await schau('Lernplan', '.blatt'); await s.click('.blatt [data-zu]'); await s.waitForTimeout(350);
   await s.click('[data-akt=themenAendern]'); await schau('Themen', '.blatt'); await s.click('.blatt [data-zu]'); await s.waitForTimeout(350);
+  // Themenliste neben dem Original
+  await blattDazu(s);
+  await s.evaluate(() => { import('./js/themenliste.js').then(m => m.themenBlatt({ fach: 'physik', start: [{ bereich: 'Beispielbereich', titel: 'Untersuchung ganzrationaler Funktionenscharen', umfasst: 'Beispiel und noch ein Beispiel', quellen: [{ id: 'bild', seite: 1, stelle: '' }] }, { titel: 'Zwei', quellen: [] }], vielleicht: ['Drei'], blatt: { id: 'bild', seiten: [1] }, hinweis: ['Hinweis'], sichere() {} })); });
+  await s.waitForSelector('.vergleich .themazeile'); await schau('Themenliste', '.blatt'); await s.click('.blatt [data-zu]'); await s.waitForTimeout(350);
   await s.click('[data-akt=einstellungen]'); await schau('Einstellungen', '.blatt'); await s.click('.blatt [data-zu]'); await s.waitForTimeout(350);
   // Whiteboard mit laufender Stunde und offener Seitenleiste
   await s.click('.vkopf ~ .los'); await s.waitForSelector('[data-z=hoert]');
@@ -52,6 +63,13 @@ for (const [name, groesse] of Object.entries(GROESSEN)) liste.push([name, async 
     for (const f of l) fehler.push(`${was}: ${f}`);
   };
   await enge('Whiteboard');
+  // Blatt aus dem Ordner daneben oder darüber
+  await blattDazu(s);
+  await s.evaluate(() => Promise.all([import('./js/tafel.js'), import('./js/speicher.js')]).then(([{ T }, S]) => T.quelle.zeige(S.finde('schule-daten/physik/index.json', 'eintraege', 'bild'), 1, '')));
+  await s.waitForSelector('.quelle img'); await s.waitForTimeout(500); await enge('Whiteboard mit Quelle');
+  const frei = await s.evaluate(() => { const q = document.querySelector('.quelle').getBoundingClientRect(), oben = document.querySelector('.quelle').classList.contains('oben'); return oben ? (innerHeight - q.bottom) / innerHeight : (innerWidth - q.right) / innerWidth; });
+  if (frei < .4) fehler.push('Quelle lässt zu wenig Platz: ' + frei);
+  await s.click('[data-quellezu]'); await s.waitForSelector('.quelle', { state: 'detached' }); await s.waitForTimeout(450);
   await s.click('[data-t=leiste]'); await enge('Whiteboard mit Seitenleiste');
   assert.deepEqual([...new Set(fehler)], []);
   assert.deepEqual(s.fehler, []);

@@ -113,6 +113,14 @@ export function erstelleBrett(el, h = {}) {
     return [klemme(Math.floor(a / H) - rand, 0, seiten.length - 1), klemme(Math.floor(b / H) + rand, 0, seiten.length - 1)];
   };
 
+  function obererRand() {
+    const probe = document.createElement('i');
+    probe.style.cssText = 'position:absolute;visibility:hidden;height:var(--oben)';
+    el.append(probe);
+    const h = Math.round(probe.offsetHeight);
+    probe.remove();
+    return h;
+  }
   function miss() {
     // offsetWidth statt getBoundingClientRect: zählt richtig, auch während das Whiteboard gerade hereingleitet
     const r = { width: el.offsetWidth, height: el.offsetHeight };
@@ -120,9 +128,7 @@ export function erstelleBrett(el, h = {}) {
     const alt = basis, mitteY = seiten.length ? (hoehe / 2 - v.y) / v.s : 0, war = breite;
     breite = r.width; hoehe = r.height;
     dpr = Math.min(devicePixelRatio || 1, 3);
-    const probe = document.createElement('i');
-    probe.style.cssText = 'position:absolute;visibility:hidden;height:var(--oben)';
-    el.append(probe); oben = Math.round(probe.offsetHeight); probe.remove();
+    oben = obererRand();
     basis = Math.round(breite - links) / BREITE;
     kante = basis * dpr;
     for (const c of [nass]) { c.width = Math.round(breite * dpr); c.height = Math.round(hoehe * dpr); c.style.width = breite + 'px'; c.style.height = hoehe + 'px'; }
@@ -706,6 +712,8 @@ export function erstelleBrett(el, h = {}) {
     aktuelleSeite() { return ort(breite / 2, hoehe * .42).i; },
     ganzeBreite() { gleite({ s: basis, x: 0, y: hoehe / 2 - (hoehe / 2 - v.y) * basis / v.s }); },
     miss,
+    /** Nur den oberen Rand neu messen, z. B. wenn dort ein Blatt aus dem Ordner liegt. */
+    messeOben() { oben = obererRand(); return api.ansicht; },
     /** Bild eines Ausschnitts, z. B. für den Lehrer. feld in Einheiten der Seite i. dazu(c, seite) zeichnet noch etwas drüber. */
     male(c, i, feld, k, dazu) {
       c.save();
