@@ -1,17 +1,24 @@
 // Vorbereitung auf eine Arbeit: Themen mit Stand. Den Stand setzt der Lehrer nach einer Stunde, nie der Schüler selbst.
-// Liegt in schule-daten/<fach>/index.json unter `vorbereitungen`: { id (= Klausur oder eigene), titel, art, themen: [{ id, titel, stand, geuebt, bereich, umfasst, quellen: [{ id, seite, stelle }] }] }
+// Liegt in schule-daten/<fach>/index.json unter `vorbereitungen`: { id (= Klausur oder eigene), titel, art, themen: [{ id, titel, stand, geuebt, bereich, umfasst, quellen: [{ id, seite, stelle }] }],
+// frueher: [Themen, die nicht mehr in der Liste stehen, aber schon einen Stand hatten], blattStand: welches Themenblatt übernommen oder abgelehnt ist }
 import { finde, speichere, ordnerPfad } from './speicher.js';
 import { klausur, klausurThemen, lernstand, setzeLernstand } from './lernen.js';
 import { neueId, klemme } from './hilfe.js';
 
 export const norm = t => String(t).toLowerCase().replace(/[^a-zäöüß0-9]+/g, ' ').trim();
 export const vorbereitung = (fach, id) => (id ? finde(ordnerPfad(fach), 'vorbereitungen', id) : undefined);
-/** Themenliste setzen (Titel oder { titel, id, bereich, umfasst, quellen }). Was es schon gab, behält seinen Stand, auch umbenannt. */
+/** Themen mit Stand, die einmal in der Liste waren */
+const frueher = v => (Array.isArray(v?.frueher) ? v.frueher : []);
+/**
+ * Themenliste setzen (Titel oder { titel, id, bereich, umfasst, quellen }). Was es schon gab, behält seinen Stand, auch umbenannt.
+ * Fällt ein geübtes Thema weg, bleibt es unter `frueher` liegen: Kommt der Name wieder, ist der Stand wieder da.
+ */
 export function setzeThemen(fach, id, liste, mehr = {}) {
-  const alt = vorbereitung(fach, id), da = mehr.themen ?? alt?.themen ?? [], gesehen = new Set();
+  const alt = vorbereitung(fach, id), da = [...(mehr.themen ?? []), ...(alt?.themen ?? []), ...frueher(alt)], gesehen = new Set();
   const themen = eindeutig(liste.map(t => (typeof t === 'string' ? { titel: t } : t)).map(t => ({ ...t, titel: String(t.titel ?? '').trim() })).filter(t => t.titel)).filter(t => !gesehen.has(norm(t.titel)) && gesehen.add(norm(t.titel)))
     .map(t => { const v = da.find(x => t.id && x.id === t.id) ?? da.find(x => norm(x.titel) === norm(t.titel)); return sauber({ id: neueId(), stand: null, ...v, ...t }); });
-  return speichere(ordnerPfad(fach), 'vorbereitungen', { ...alt, ...mehr, id: id || neueId(), themen });
+  const ids = new Set(themen.map(t => t.id)), namen = new Set(themen.map(t => norm(t.titel))), ruht = da.filter(t => t.stand != null && !ids.has(t.id) && !namen.has(norm(t.titel)) && namen.add(norm(t.titel))).slice(0, 60);
+  return speichere(ordnerPfad(fach), 'vorbereitungen', { ...alt, ...mehr, id: id || neueId(), themen, frueher: ruht.length ? ruht : undefined });
 }
 const sauber = t => { for (const k of ['bereich', 'umfasst']) if (!t[k]) delete t[k]; if (!t.quellen?.length) delete t.quellen; return t; };
 /** Zwei Themen mit demselben Namen in verschiedenen Bereichen („Grundbegriffe“) bekommen den Bereich dazu, sonst ginge eins verloren. */
@@ -30,9 +37,11 @@ export function passendesThema(themen, titel) {
 }
 /** Themen mit Stand. Gibt es eine Klausur, gelten ihre Themen aus dem Dashboard, der Stand kommt von hier dazu. */
 export function themenMitStand(fach, id) {
-  const v = vorbereitung(fach, id)?.themen ?? [], l = klausurThemen(klausur(id));
-  return l.length ? l.map(titel => ({ stand: null, ...v.find(t => norm(t.titel) === norm(titel)), titel })) : klausur(id) ? [] : v;
+  const V = vorbereitung(fach, id), v = V?.themen ?? [], l = klausurThemen(klausur(id));
+  return l.length ? l.map(titel => ({ stand: null, ...[...v, ...frueher(V)].find(t => norm(t.titel) === norm(titel)), titel })) : klausur(id) ? [] : v;
 }
+/** Geübte Themen, die in dieser neuen Liste nicht mehr vorkämen */
+export const ohnePlatz = (alt, neu) => { const n = new Set(neu.map(t => norm(t.titel ?? t))); return alt.filter(t => t.stand != null && !n.has(norm(t.titel))); };
 /** Was hilft bei diesem Thema als Nächstes? */
 export const naechster = t => (t.stand == null || t.stand < 40 ? 'erklaeren' : t.stand < 75 ? 'ueben' : 'quiz');
 export const SCHRITT = { erklaeren: 'Erklären', ueben: 'Üben', quiz: 'Abfragen' };

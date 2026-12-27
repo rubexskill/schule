@@ -232,6 +232,61 @@ test('Handschrift: Bild zeigt groß, was gerade geschrieben wurde, ohne Karo; Ma
   await fertig(s);
 });
 
+// Einfache Striche für Zahlen, 36 Einheiten hoch: je Fall die gemalten Striche, die Lösung und was das Lese-Modell als zweite Möglichkeit nennen könnte
+const EINS = x => [[x, 12], [x + 10, 0], [x + 10, 36]], SIEBEN = x => [[x, 0], [x + 18, 0], [x + 6, 36]], ZWEI = x => [[x, 6], [x + 9, 0], [x + 17, 8], [x, 36], [x + 19, 36]], DREI = x => [[x, 0], [x + 7, 2], [x + 2, 7], [x + 7, 12], [x, 15]];
+const ZAHLEN = [
+  ['11', [EINS(0), EINS(22)], ['11', '1 1']], ['17', [EINS(0), SIEBEN(20)], ['17', '11']], ['71', [SIEBEN(0), EINS(28)], ['71', '77']],
+  ['1/7', [EINS(0), [[34, -4], [20, 40]], SIEBEN(38)], ['1/7', '117']], ['1,7', [EINS(0), [[18, 32], [16, 41]], SIEBEN(26)], ['1,7', '17']], ['2^3', [ZWEI(0), DREI(24).map(([x, y]) => [x, y - 8])], ['2^3', '23']],
+];
+test('Zahlen: 11, 17, 71, 1/7, 1,7 und 2³ sind ganz im Bild; passt es zur Aufgabe, gibt es keine Rückfrage', async () => {
+  let antwort = null;
+  const live = new FalschesLive(), [s, k] = await auf({ antwort: () => antwort }, live), z = await zeiger(s);
+  await s.click('.lehrerknopf'); await s.waitForSelector('[data-z=hoert]');
+  const ruf = async (name, args) => { const n = live.antworten.length; live.werkzeug(name, args); await bis(() => live.antworten.length > n, 'Antwort auf ' + name); return live.antworten.at(-1).response; };
+  const box = [0, 0, 1000, 1000], zeile = t => ({ zeilen: [{ text: t, box_2d: box }], skizze: '', unsicher: [] });
+  for (const [n, [loesung, striche, lesarten]] of ZAHLEN.entries()) {
+    await ruf('zeige_aufgabe', { text: `Erfundene Aufgabe ${n}`, loesung });
+    const y = 90 + n * 95;
+    for (const [i, P] of striche.entries()) { await z.stift(P.map(([a, b]) => [760 + a, y + b, .5])); if (!i) await s.waitForTimeout(n ? 60 : 1300); }     // Die erste Ziffer ging schon allein raus
+    // Der Ausschnitt enthält alle Zeichen der Zahl, nicht nur das letzte
+    const drin = await s.evaluate(async n => { const { T } = await import('./js/tafel.js'), { form } = await import('./js/strich.js'); await T.stunde.macheBild('schrift'); const K = T.stunde.karte; return T.brett.seiten[0].striche.slice(-n).map(x => form(x).rahmen).every(r => r[0] > K.w0 && r[1] > K.h0 && r[2] < K.w0 + K.w && r[3] < K.h0 + K.h); }, striche.length);
+    assert.ok(drin, loesung + ' ist im Bild abgeschnitten');
+    // Das Lese-Modell zweifelt, die Lösung klärt es
+    antwort = { ...zeile(lesarten[1]), unsicher: [{ box_2d: box, moeglich: lesarten, frage: `Meinst du ${lesarten.join(' oder ')}?` }] };
+    const r = await ruf('lies_handschrift', {});
+    assert.match(r.anweisung, new RegExp(`Richtig, ${loesung.replace('^', '\\^')}`)); assert.ok(!r.unsicher, loesung);
+  }
+  // Das Lese-Modell bekommt die Aufgabe, aber nie die Lösung: Sonst liest es sie hinein
+  const letzte = JSON.stringify(k.anfragen.at(-1).daten.contents);
+  assert.match(letzte, /Erfundene Aufgabe 5/); assert.doesNotMatch(letzte, /2\^3/);
+  // Und er sieht sie auch nicht
+  assert.doesNotMatch(await s.locator('.lehrerebene').innerText(), /17|71|1,7/);
+  assert.ok(!JSON.stringify((await seiten(s)).flatMap(x => x.lehrer)).includes('loesung'));
+  // Klar etwas anderes: kein „Richtig“
+  await ruf('zeige_aufgabe', { text: 'Noch eine', loesung: '11' });
+  await z.stift(SIEBEN(0).map(([a, b]) => [900 + a, 300 + b, .5])); antwort = zeile('17');
+  const falsch = await ruf('lies_handschrift', {});
+  assert.deepEqual([falsch.da_steht, falsch.loesung_deiner_aufgabe], [['17'], '11']); assert.doesNotMatch(JSON.stringify(falsch), /Richtig/);
+  // Weiter oben steht noch eine richtige Antwort, die neue ist falsch
+  await z.stift(EINS(0).map(([a, b]) => [930 + a, 300 + b, .5])); antwort = { zeilen: [{ text: '11', box_2d: [0, 0, 300, 1000] }, { text: '12', box_2d: [600, 0, 900, 1000] }], unsicher: [], skizze: '' };
+  assert.doesNotMatch(JSON.stringify(await ruf('lies_handschrift', {})), /Richtig/);
+  // Wirklich mehrdeutig: konkret fragen
+  await z.stift(EINS(0).map(([a, b]) => [960 + a, 300 + b, .5])); antwort = { ...zeile('4x'), unsicher: [{ box_2d: box, moeglich: ['4x', '4²'], frage: '' }] };
+  assert.match((await ruf('lies_handschrift', {})).anweisung, /Meinst du 4x oder 4²\?/);
+  await fertig(s);
+});
+
+test('Zweifel, ob 11 eine Zahl ist: eng geschrieben keine Frage, weit auseinander schon', async () => {
+  const live = new FalschesLive(), frage = 'Meinst du 11 oder 1 und 1?', [s] = await auf({ antwort: () => ({ zeilen: [{ text: '11' }], unsicher: [{ box_2d: [0, 0, 1000, 1000], moeglich: ['11', '1 1'], frage }], skizze: '' }) }, live), z = await zeiger(s);
+  await s.click('.lehrerknopf'); await s.waitForSelector('[data-z=hoert]');
+  const ruf = async () => { const n = live.antworten.length; live.werkzeug('lies_handschrift', {}); await bis(() => live.antworten.length > n, 'gelesen'); return live.antworten.at(-1).response; };
+  for (const x of [500, 522]) await z.stift(EINS(x).map(([a, b]) => [a, b + 300, .5]));
+  const eng = await ruf(); assert.ok(!eng.unsicher, JSON.stringify(eng)); assert.match(eng.hinweis, /nicht nachfragen/);
+  await z.stift(EINS(620).map(([a, b]) => [a, b + 300, .5]));
+  assert.equal((await ruf()).unsicher?.[0], frage);
+  await fertig(s);
+});
+
 test('Schreiben bleibt flüssig, während der Lehrer zusieht (volle Seite, gedrosselter Prozessor)', async () => {
   const live = new FalschesLive(), [s] = await auf({ dichte: 2 }, live), z = await zeiger(s);
   await s.evaluate(async () => {

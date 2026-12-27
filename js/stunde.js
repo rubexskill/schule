@@ -11,6 +11,8 @@ import { ladeKatex } from './schrift.js';
 import { holeDatei } from './dateien.js';
 import { ladeTexte } from './texte.js';
 import { alsJpeg, bildVon } from './bilder.js';
+import { form, beruehrt } from './strich.js';
+import { passt, nurAbstand, engBeieinander } from './zahlen.js';
 import { schreibfeld, inhaltsfeld, maleBlick } from './blick.js';
 import { quellenName } from './quelle.js';
 import { wo } from './lesen.js';
@@ -24,6 +26,8 @@ export class Stunde {
     Object.assign(this, { brett, schrift, ziel, h, quelle, id: neueId(), protokoll: [], zustand: '', karte: null, neu: true, zuletzt: 0, geaendert: 0, start: Date.now(), aktiv: Date.now(), letzte: [] });
     /** Welche Striche schon bekannt sind, und die neu geschriebenen der Reihe nach: { seite, id, t } */
     this.gesehen = new Set(brett.seiten.flatMap(s => s.striche.map(x => x.id))); this.geschrieben = []; this.schriftOffen = false; this.schriftAb = 0; this.weit = true; this.weitZuletzt = 0; this.gelesen = new Map(); this.geleseneMale = 0;
+    /** Die angeschriebene Aufgabe: { text, loesung }. Die Lösung sieht nur der Lehrer. */
+    this.aufgabe = null;
     this.gruendlich = !!geraet.hole('gruendlich');
   }
   setze(z) { if (this.zustand !== z && !this.vorbei) { this.zustand = z; this.h.beiZustand(z); } }
@@ -246,7 +250,10 @@ export class Stunde {
     switch (name) {
       case 'zeige_text': if (!text) throw new Error('Text fehlt'); return merke(S.schreibe({ art: 'text', text, b: 540 }, wo));
       case 'zeige_formel': if (!a.latex) throw new Error('LaTeX fehlt'); return merke(S.schreibe({ art: 'formel', latex: a.latex, ...(text && { text }), b: 760 }, wo));
-      case 'zeige_aufgabe': if (!text && !a.latex) throw new Error('Text fehlt'); return merke(S.schreibe({ art: 'aufgabe', farbe: 'aufgabe', text, ...(a.titel && { titel: a.titel }), ...(a.latex && { latex: a.latex }), b: 640 }, wo));
+      case 'zeige_aufgabe':
+        if (!text && !a.latex) throw new Error('Text fehlt');
+        this.aufgabe = { text: [text, a.latex].filter(Boolean).join(' '), loesung: String(a.loesung ?? '').trim() };
+        return merke(S.schreibe({ art: 'aufgabe', farbe: 'aufgabe', text, ...(a.titel && { titel: a.titel }), ...(a.latex && { latex: a.latex }), b: 640 }, wo));
       case 'zeige_graph': return merke(S.schreibe({ art: 'graph', funktionen: a.funktionen ?? [], x_min: a.x_min, x_max: a.x_max, y_min: a.y_min, y_max: a.y_max, punkte: a.punkte ?? [], ...(a.titel && { titel: a.titel }), b: 480 }, wo));
       case 'zeige_skizze': return merke(S.schreibe({ art: 'skizze', elemente: a.elemente ?? [], ...(a.titel && { titel: a.titel }), b: 520 }, wo));
       case 'markiere': {
@@ -283,7 +290,7 @@ export class Stunde {
     if (this.leitung?.bild(alsBase64(new Uint8Array(await b.arrayBuffer())))) { this.leitung.text(`(Das letzte Bild zeigt „${quellenName(e, seite)}“ aus dem Ordner, nicht das Whiteboard.)`); this.zuletzt = Date.now() + 5000; }
   }
   /** Fragen zu Stellen, die man auch anders lesen könnte */
-  zweifel(a) { return (Array.isArray(a.unsicher) ? a.unsicher : []).map(u => String(u?.frage ?? '').trim() || (u?.moeglich?.length > 1 ? `Steht da ${u.moeglich.slice(0, 2).join(' oder ')}?` : '')).filter(Boolean).slice(0, 3); }
+  zweifel(a) { return (Array.isArray(a.unsicher) ? a.unsicher : []).map(u => String(u?.frage ?? '').trim() || (u?.moeglich?.length > 1 ? `Meinst du ${u.moeglich.slice(0, 2).join(' oder ')}?` : '')).filter(Boolean).slice(0, 3); }
   /** Die Handschrift von einem Lese-Modell Zeichen für Zeichen lesen lassen. Dasselbe wird nie zweimal gelesen, pro Stunde höchstens 40-mal. */
   async liesSchrift(alles) {
     const f = !alles && this.schriftfeld(Date.now() - 4 * 60e3, 800), sicht = this.brett.sichtbar();
@@ -292,9 +299,9 @@ export class Stunde {
     if (!this.gelesen.has(k)) {
       if (this.geleseneMale >= 40) throw new Error('Für diese Stunde ist das genaue Lesen aufgebraucht. Lies im letzten Bild und frag nach, wenn du unsicher bist.');
       this.geleseneMale++;
-      const vorher = this.karte, b = await this.macheBild(f ? 'absatz' : 'inhalt', 1600), p = await teil(b);
+      const vorher = this.karte, b = await this.macheBild(f ? 'absatz' : 'inhalt', 1600), karte = this.karte, p = await teil(b);
       this.karte = vorher;                  // Der Lehrer selbst sieht dieses Bild nicht, seine Stellen gelten weiter im letzten
-      const lauf = frage([{ ...p, mediaResolution: { level: 'MEDIA_RESOLUTION_ULTRA_HIGH' } }, 'Lies die Handschrift des Schülers.'], { art: 'viel', wofuer: 'Handschrift lesen', schema: HANDSCHRIFT.schema, system: HANDSCHRIFT.system });
+      const lauf = frage([{ ...p, mediaResolution: { level: 'MEDIA_RESOLUTION_ULTRA_HIGH' } }, `Lies die Handschrift des Schülers.${this.aufgabe ? ` Er arbeitet an dieser Aufgabe: „${this.aufgabe.text}“` : this.ziel.thema ? ` Thema: ${this.ziel.thema}` : ''}`], { art: 'viel', wofuer: 'Handschrift lesen', schema: HANDSCHRIFT.schema, system: HANDSCHRIFT.system }).then(a => ({ ...a, unsicher: this.echteZweifel(a, karte) }));
       this.gelesen.set(k, lauf);
       lauf.catch(() => this.gelesen.delete(k));
       if (this.gelesen.size > 12) this.gelesen.delete(this.gelesen.keys().next().value);
@@ -303,13 +310,26 @@ export class Stunde {
     try { a = await this.gelesen.get(k); }
     catch (e) { throw new Error(`Das genaue Lesen ging nicht (${e.message}) Lies im letzten Bild und frag nach, wenn du unsicher bist.`); }
     const Z = (Array.isArray(a.zeilen) ? a.zeilen : []).map(z => String(z?.text ?? z).trim()).filter(Boolean), F = this.zweifel(a);
-    return { da_steht: Z.length ? Z : 'nichts Lesbares', ...(a.skizze && { skizze: a.skizze }), ...(F.length ? { unsicher: F, anweisung: `Frag ihn das jetzt, bevor du weitermachst: ${F[0]}` } : { hinweis: 'Keine unsichere Stelle gemeldet.' }) };
+    // Mit der Aufgabe im Kopf lesen: Passt die letzte Zeile oder eine ihrer möglichen Lesarten zur Lösung, braucht es keine Rückfrage. Weiter oben kann noch die Antwort von vorhin stehen.
+    const L = this.aufgabe?.loesung, letzte = zahlen(a.zeilen?.at?.(-1)?.box_2d), zuletzt = u => { const b = zahlen(u.box_2d), m = (b[0] + b[2]) / 2; return Z.length < 2 || (letzte.length === 4 && b.length === 4 && m >= letzte[0] - 10 && m <= letzte[2] + 10); };
+    if (L && (passt(Z.at(-1), L) || a.unsicher.some(u => zuletzt(u) && u.moeglich.some(m => passt(m, L))))) return { da_steht: Z.length ? Z : [L], loesung_deiner_aufgabe: L, anweisung: `Das Ergebnis passt zur Lösung. Stimmt auch der Rechenweg, sag kurz „Richtig, ${L}“, als ganze Zahl oder Term gesprochen. Frag nicht nach, was da steht.` };
+    return { da_steht: Z.length ? Z : 'nichts Lesbares', ...(L && { loesung_deiner_aufgabe: L }), ...(a.skizze && { skizze: a.skizze }), ...(F.length ? { unsicher: F, anweisung: `Frag ihn das jetzt, bevor du weitermachst: ${F[0]}` } : { hinweis: 'Keine unsichere Stelle, also nicht nachfragen. Nenn Zahlen als ganze Zahl, nicht Ziffer für Ziffer.' }) };
+  }
+  /** Zweifel, ob „11“ eine Zahl ist, klärt der Abstand der Striche: Stehen sie eng, ist es eine. */
+  echteZweifel(a, karte) {
+    return (Array.isArray(a?.unsicher) ? a.unsicher : []).filter(u => u && typeof u === 'object').map(u => ({ ...u, moeglich: (Array.isArray(u.moeglich) ? u.moeglich : []).map(String) })).filter(u => {
+      if (!nurAbstand(u.moeglich)) return true;
+      const box = zahlen(u.box_2d);
+      if (box.length !== 4) return false;
+      const { i, feld } = this.stelle(box, karte);
+      return !engBeieinander((this.brett.seiten[i]?.striche ?? []).filter(x => x.w !== 'marker').map(x => form(x).rahmen).filter(r => beruehrt([(r[0] + r[2]) / 2, (r[1] + r[3]) / 2, (r[0] + r[2]) / 2, (r[1] + r[3]) / 2], feld)));
+    });
   }
   async pruefe(was) {
     const vorher = this.karte, p = await teil(await this.macheBild('inhalt')), karte = this.karte;
     this.karte = vorher;
-    const a = await frage([{ ...p, mediaResolution: { level: 'MEDIA_RESOLUTION_ULTRA_HIGH' } }, was || 'Prüf, was der Schüler gerechnet oder geschrieben hat.'], { art: 'klug', wofuer: 'Lösung prüfen', denken: 'high', schema: PRUEFUNG.schema, system: PRUEFUNG.system });
-    const F = this.zweifel(a);
+    const a = await frage([{ ...p, mediaResolution: { level: 'MEDIA_RESOLUTION_ULTRA_HIGH' } }, `${was || 'Prüf, was der Schüler gerechnet oder geschrieben hat.'}${this.aufgabe ? `\nDie Aufgabe: „${this.aufgabe.text}“` : ''}`], { art: 'klug', wofuer: 'Lösung prüfen', denken: 'high', schema: PRUEFUNG.schema, system: PRUEFUNG.system });
+    const F = this.zweifel({ unsicher: this.echteZweifel(a, karte) });
     let n = 0;
     for (const f of (a.fehler ?? []).slice(0, 4)) { const box = zahlen(f.box_2d); if (box.length === 4 && !this.vorbei) { const { i, feld } = this.stelle(box, karte); this.letzte.push(this.schrift.markiere(i, feld, { text: String(f.hinweis ?? '') }).id); n++; } }
     if (n) this.merkeAnsicht();

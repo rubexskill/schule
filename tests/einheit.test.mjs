@@ -133,6 +133,36 @@ test('Themenblatt: erkennen, wörtlich auslesen, Fehler der KI berichtigen', asy
   assert.equal(r.themen[3].quellen[0].seite, 3);
 });
 
+test('Zahlen: 11, 17, 71, 1/7, 1,7 und Hochzahlen werden als Ganzes mit der Lösung verglichen', async () => {
+  const { passt, nurAbstand, engBeieinander } = await import('../js/zahlen.js');
+  const F = ['11', '17', '71', '1/7', '1,7', '2^3', '23', '111', '1,1'];
+  for (const a of F) for (const b of F) assert.equal(passt(a, b), a === b, `${a} gegen ${b}`);
+  for (const [a, b] of [['5 + 6 = 11', '11'], ['x = 11', '11'], ['11', 'x=11'], ['$11$', '11'], ['1 1', '11'], ['1.7', '1,7'], ['1{,}7', '1,7'], ['\\frac{1}{7}', '1/7'], ['\\frac17', '1/7'], ['2^{3}', '2³'], ['x^{10}', 'x¹⁰'], ['−4', '-4'], ['f(x)=2x^{2}', '2x²']]) assert.ok(passt(a, b), `${a} ist ${b}`);
+  assert.ok(!passt('5+6', '11') && !passt('', '11') && !passt('11', '') && !passt(undefined, '11'));
+  assert.ok(nurAbstand(['11', '1 1']) && !nurAbstand(['11', '17']) && !nurAbstand(['4x', '4²']) && !nurAbstand(['11', '1 und 1']));
+  assert.ok(engBeieinander([[0, 0, 3, 36], [14, 0, 17, 36]]) && !engBeieinander([[0, 0, 3, 36], [70, 0, 73, 36]]));
+});
+
+test('Themen neu setzen: gleicher Name behält den Stand, Weggefallenes bleibt gesichert und kommt mit dem Namen zurück', async () => {
+  const P = await import('../js/vorbereitung.js'), stand = () => P.themenMitStand('physik', 'frei').map(t => [t.titel, t.stand]);
+  P.setzeThemen('physik', 'frei', [{ titel: 'Knoten', stand: 65 }, { titel: 'Wind und Wetter', stand: 40 }, 'Teig']);
+  const ids = P.vorbereitung('physik', 'frei').themen.map(t => t.id);
+  P.setzeThemen('physik', 'frei', [{ titel: 'Knoten', quellen: [], bereich: 'Segeln' }, { titel: 'Wind', quellen: [] }]);
+  assert.deepEqual(stand(), [['Knoten', 65], ['Wind', null]]);
+  assert.equal(P.vorbereitung('physik', 'frei').themen[0].id, ids[0]);
+  assert.deepEqual(P.vorbereitung('physik', 'frei').frueher.map(t => t.titel), ['Wind und Wetter']);        // Teig hatte keinen Stand
+  P.setzeThemen('physik', 'frei', []); assert.deepEqual(stand(), []);
+  P.setzeThemen('physik', 'frei', ['wind und wetter', 'Knoten']);
+  assert.deepEqual(stand(), [['wind und wetter', 40], ['Knoten', 65]]);
+  assert.equal(P.vorbereitung('physik', 'frei').frueher, undefined);
+});
+
+test('Der Lehrer bekommt die Regeln für Zahlen, live und ohne Live', async () => {
+  const A = await import('../js/auftrag.js');
+  for (const live of [true, false]) { const t = A.anweisung({ fach: 'physik', modus: 'ueben', thema: 'Beispiel' }, { live }); for (const x of ['nie „zwei Einsen“', 'IM ZUSAMMENHANG', '„Richtig, 11.“', '„Meinst du 11 oder 1 und 1?“', '1,7', '1/7', '2³']) assert.ok(t.includes(x), x); }
+  for (const x of [A.HANDSCHRIFT, A.PRUEFUNG]) assert.match(x.system, /11 ist elf und nicht „1 1“/);
+});
+
 test('Kein Schlüssel im Code', () => {
   for (const d of alleDateien().filter(d => /\.(js|mjs|html|md|json|css)$/.test(d) && !d.startsWith('vendor'))) assert.doesNotMatch(fs.readFileSync(path.join(W, d), 'utf8'), /AIza[\w-]{20,}|github_pat_\w{20,}|ghp_\w{20,}/, d);
 });

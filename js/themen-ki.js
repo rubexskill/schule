@@ -7,7 +7,7 @@ import { holeDatei } from './dateien.js';
 import { frage, teil } from './gemini.js';
 import { themenAnfrage, THEMENLISTE, THEMENBLATT } from './auftrag.js';
 import { leseGeruest, gleicheAb } from './themenblatt.js';
-import { eindeutig } from './vorbereitung.js';
+import { eindeutig, norm, vorbereitung } from './vorbereitung.js';
 import { sucheSeite } from './quelle.js';
 import { protokolliere } from './protokoll.js';
 import { mehrzahl } from './hilfe.js';
@@ -62,6 +62,21 @@ export function geruestVon({ e, seiten }) {
   const T = textDa(e), roh = seiten.map(n => T?.roh?.get(n) ?? ''), offen = seiten.some(n => bildSeiten(e).includes(n));
   const g = offen ? [] : leseGeruest(seiten.map(n => T?.get(n) ?? '').join('\n'));
   return { geruest: g, fest: g.length > 0 && !roh.some(t => t.includes('‹')) };
+}
+
+const blattStand = ({ e, seiten }, geruest) => `${e.id}:${seiten.join('-')}:${geruest.length}`;
+/** Woran die App merkt, dass genau dieses Themenblatt schon übernommen oder abgelehnt ist */
+export const merkeBlatt = fach => { const b = themenblattVon(fach); return b ? { blattStand: blattStand(b, geruestVon(b).geruest) } : {}; };
+/**
+ * Weicht die gespeicherte Liste vom Themenblatt ab? → { seiten, soll (Anzahl, 0 = nicht sicher lesbar), ist } oder null.
+ * Wer das Blatt einmal übernommen und danach selbst etwas geändert hat, wird nicht wieder gefragt.
+ */
+export function abweichung(fach, id, themen) {
+  const b = themenblattVon(fach);
+  if (!b || !themen.length || !textDa(b.e)?.size) return null;
+  const { geruest, fest } = geruestVon(b), soll = eindeutig(geruest).map(t => norm(t.titel)), da = new Set(themen.map(t => norm(t.titel)));
+  if (vorbereitung(fach, id)?.blattStand === blattStand(b, geruest) || (soll.length && soll.length === da.size && soll.every(t => da.has(t)))) return null;
+  return { e: b.e, seiten: b.seiten, soll: fest ? soll.length : 0, ist: themen.length };
 }
 
 /**

@@ -19,10 +19,11 @@ export function quellenKnoepfe(fach, quellen, extra = '') {
 
 /**
  * start: Themen als Titel oder { titel, bereich, umfasst, quellen, id }. blatt: { id, seiten } = Themenblatt daneben.
- * vielleicht: Titel, die nur vorgeschlagen werden. sichere(themen) bekommt die fertige Liste.
+ * vielleicht: Titel, die nur vorgeschlagen werden. bisher: geübte Themen, die in der neuen Liste fehlen. ersetzt: Die Liste ist neu und noch nicht gesichert.
+ * neuHolen(): Knopf „Neu aus dem Ordner“. sichere(themen) bekommt die fertige Liste, leer ist erlaubt, wenn vorher etwas drin war.
  */
-export function themenBlatt({ fach, start = [], vielleicht = [], blatt: vorlage = null, hinweis = [], sichere }) {
-  let L = start.map(t => (typeof t === 'string' ? { titel: t } : { ...t })), V = [...vielleicht], anders = false, stopp = null, A = null;
+export function themenBlatt({ fach, start = [], vielleicht = [], blatt: vorlage = null, hinweis = [], bisher = [], ersetzt = false, neuHolen = null, sichere }) {
+  let L = start.map(t => (typeof t === 'string' ? { titel: t } : { ...t })), V = [...vielleicht], R = [...bisher], anders = ersetzt, stopp = null, A = null;
   const E = vorlage && eintrag(fach, vorlage.id), mitBlatt = !!E?.dateien?.length || L.some(t => t.quellen?.some(q => eintrag(fach, q.id)?.dateien?.length));
   const gruppe = () => {
     const G = [];
@@ -39,8 +40,10 @@ export function themenBlatt({ fach, start = [], vielleicht = [], blatt: vorlage 
     const y = liste.scrollTop;
     liste.innerHTML = String(html`${hinweis.map(h => html`<p class="hinweis">${h}</p>`)}${gruppe()}
       ${V.length ? html`<h3 class="bereich">Vielleicht auch?</h3><div class="themenchips">${V.map((t, i) => html`<button class="chipknopf" data-dazu="${i}">＋ ${t}</button>`)}</div>` : ''}
+      ${R.length ? html`<h3 class="bereich">Bisher geübt, nicht in der neuen Liste</h3><p class="hinweis">Der Stand bleibt gespeichert. Tipp ein Thema an, wenn es in der Liste bleiben soll.</p><div class="themenchips">${R.map((t, i) => html`<button class="chipknopf" data-bisher="${i}">＋ ${t.titel} · ${t.stand} %</button>`)}</div>` : ''}
       <div class="anlegen"><input class="eingabe" data-neu placeholder="${L.length ? 'Thema dazu' : 'z. B. Ableitungen, Wendepunkte'}" aria-label="Neues Thema" autocomplete="off" enterkeyhint="done"><button class="knopf zweit kurz" data-mikro aria-label="Sprechen">${ICON.mikro}</button></div>
-      <p class="hinweis" data-hoert hidden></p>`);
+      <p class="hinweis" data-hoert hidden></p>
+      ${start.length && !ersetzt ? html`<div class="zweiknoepfe listenknoepfe">${neuHolen ? html`<button class="knopf zweit" data-neuholen>${ICON.ordner} Neu aus dem Ordner</button>` : ''}${L.length ? html`<button class="knopf zweit rot" data-leeren>Alle löschen</button>` : ''}</div>` : ''}`);
     wachse(); liste.scrollTop = y;
   }
   // Lange Themen brechen um, statt abgeschnitten zu werden.
@@ -64,12 +67,16 @@ export function themenBlatt({ fach, start = [], vielleicht = [], blatt: vorlage 
     if (w) { const i = Number(w.dataset.weg), [t] = L.splice(i, 1); anders = true; neu(); meldung('Thema gelöscht', { text: 'Rückgängig', tu: () => { if (b.el.isConnected) { L.splice(i, 0, t); neu(); } } }); }
     if (d) { const [t] = V.splice(d.dataset.dazu, 1); nimm([t]); }
     if (q && A) { const x = L[q.dataset.von]?.quellen[q.dataset.quelle]; if (x) { sicht('blatt'); const z = $('[data-vorlage]', b.el); if (z) z.hidden = false; A.zeige(eintrag(fach, x.id), x.seite, x.stelle).catch(f => meldung(f.message)); } }
+    const r = k('[data-bisher]');
+    if (r) { L.push(...R.splice(r.dataset.bisher, 1)); anders = true; neu(); }
+    if (k('[data-leeren]')) { const alt = L; L = []; anders = true; neu(); meldung('Alle Themen gelöscht', { text: 'Rückgängig', tu: () => { if (b.el.isConnected) { L = [...alt, ...L]; neu(); } } }); }
+    if (k('[data-neuholen]')) fragErsetzen(start.length, () => { b.zu(); neuHolen(); });
     if (k('[data-vorlage]')) { $('[data-vorlage]', b.el).hidden = true; A.zeige(E, vorlage.seiten[0]); }
     if (k('[data-mikro]')) sprich();
     if (k('[data-ok]')) {
       ausFeld();
       const t = L.map(t => ({ ...t, titel: t.titel.trim() })).filter(t => t.titel);
-      if (!t.length) return meldung('Nenn mindestens ein Thema.');
+      if (!t.length && !start.length) return meldung('Nenn mindestens ein Thema.');
       sichere(t); b.zu();
     }
   });
@@ -127,4 +134,10 @@ export function fragThemenblatt(fach, { e, seiten }) {
       if (ev.target.closest('[data-andere]')) { const S = await fragSeite(fach, e); if (S?.length) { aus = 'ja'; b.zu(); } }
     });
   });
+}
+/** „Alte Liste ersetzen?“ Danach wird die neue Liste erst gezeigt, ersetzt wird beim Sichern. */
+export function fragErsetzen(zahl, ja) {
+  const b = blatt({ titel: 'Alte Liste ersetzen?', abbruch: true, rechts: '',
+    inhalt: html`<p class="hinweis">Die App stellt die Themen neu aus deinem Ordner zusammen, mit einer Anfrage. Du siehst die neue Liste zuerst, und deine ${zahl === 1 ? 'alte Liste' : `${zahl} alten Themen`} werden erst beim Sichern ersetzt. Dein Lernstand bleibt gespeichert.</p><button class="knopf blau" data-ersetzen>Neu aus dem Ordner</button>` });
+  b.el.addEventListener('click', e => { if (e.target.closest('[data-ersetzen]')) { b.zu(); ja(); } });
 }

@@ -327,6 +327,7 @@ textarea.eingabe{resize:none;line-height:1.4;min-height:96px}
 .vblatt{flex:1.15;background:rgba(255,255,255,.05);border-radius:1rem;overflow:hidden}
 .blatt .sichtwahl{display:none;flex:none}
 .zurliste{min-height:2.5rem;font-size:.875rem;margin-right:.25rem}.zurliste[hidden]{display:none}
+.karte.abgleich{gap:.375rem}.abgleich>b{line-height:1.35}.abgleich>small{color:var(--grau2);line-height:1.45}.abgleich .zweiknoepfe{margin-top:.5rem}.listenknoepfe{margin-top:.5rem;flex-wrap:wrap}.listenknoepfe .knopf{flex:1 1 11rem}
 .zweiknoepfe{display:flex;gap:.625rem;flex:none}.zweiknoepfe .knopf{flex:1}
 @media (max-width:899.9px){
   .blatt .sichtwahl{display:flex;flex-direction:row}

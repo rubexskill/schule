@@ -253,6 +253,53 @@ test('Themenblatt, aber Gemini antwortet nicht: Die Liste steht trotzdem vollst�
   await fertig(s);
 });
 
+test('Alte Themenliste: Hinweis mit Anzahl, neu aus dem Ordner, Lernstand bleibt, alles löschen geht', async () => {
+  const d = dokumente(), P = 'schule-daten/physik/index.json', alt = [['Garmethoden', 70], ['Alles über Segel', 55], ['Backen', null]];
+  d['dashboard-daten/schule.json'].klausuren.find(k => k.id === 'k-1').themen = alt.map(a => a[0]);
+  d[P].vorbereitungen = [{ id: 'k-1', themen: alt.map(([titel, stand], i) => ({ id: 't' + i, titel, stand })), geaendert: '2027-03-01T08:00:00.000Z' }];
+  const g = new FalschesGitHub(alsDateien(d)), k = new FalschesGemini(() => ({ blaetter: [], themen: [] })), s = await auf({ github: g, token: 'github_pat_test', dokumente: {}, gemini: k });
+  const da = () => s.evaluate(async () => { const [S, V] = await Promise.all([import('./js/speicher.js'), import('./js/vorbereitung.js')]); return { liste: V.themenMitStand('physik', 'k-1').map(t => [t.titel, t.stand]), klausur: S.hole('dashboard-daten/schule.json').klausuren.find(k => k.id === 'k-1').themen }; });
+  await rein(s, [pdf('Skript.pdf', await baueThemenPdf())]); await s.waitForSelector('.lstand.gut');
+  await s.evaluate(() => Promise.all([import('./js/themen-ki.js'), import('./js/speicher.js')]).then(([m, S]) => m.setzeThemenblatt('physik', S.hole('schule-daten/physik/index.json').eintraege.find(e => e.titel === 'Skript').id, [2])));
+  await s.evaluate(() => { location.hash = '#fach=physik&arbeit=k-1'; });
+  await s.reload();                                          // auch frisch gestartet, wenn der Text noch nicht geladen ist
+  await s.waitForSelector('.abgleich >> text=Deine Themenliste (S. 2) hat 9 Themen, hier stehen 3. Aktualisieren?');
+  assert.equal(k.anfragen.length, 0);
+  // Abbrechen ändert nichts
+  await s.click('.abgleich [data-akt=themenOrdner]'); await s.waitForSelector('.themazeile');
+  assert.deepEqual(await listeIn(s), NAMEN); assert.equal(k.anfragen.length, 1);
+  await s.click('.blatt [data-zu]'); await s.waitForTimeout(400);
+  assert.deepEqual((await da()).liste, alt);
+  // Über „Ändern“ → „Neu aus dem Ordner“, mit Nachfrage
+  await s.click('[data-akt=themenAendern]'); await s.click('[data-neuholen]');
+  await s.waitForSelector('text=Alte Liste ersetzen?'); assert.equal(k.anfragen.length, 1);
+  await s.click('[data-ersetzen]'); await s.waitForSelector('[data-bisher]'); await s.waitForTimeout(500);          // bis das alte Fenster weg ist
+  assert.deepEqual(await listeIn(s), NAMEN); assert.equal(k.anfragen.length, 2);
+  assert.deepEqual(await s.locator('[data-bisher]').allInnerTexts(), ['＋ Alles über Segel · 55 %']);
+  await s.click('.blatt [data-ok]'); await s.waitForTimeout(400);
+  const neu = await da();
+  assert.deepEqual(neu.liste, NAMEN.map(n => [n, n === 'Garmethoden' ? 70 : null])); assert.deepEqual(neu.klausur, NAMEN);
+  assert.equal(await s.locator('.abgleich').count(), 0);
+  // Selbst etwas löschen: Die App fragt nicht wieder nach
+  await s.click('[data-akt=themenAendern]'); await s.locator('.themazeile [data-weg]').first().click(); await s.click('.blatt [data-ok]'); await s.waitForTimeout(400);
+  assert.equal((await da()).liste.length, NAMEN.length - 1); assert.equal(await s.locator('.abgleich').count(), 0);
+  // Alles löschen: Die Auswahl ist wieder da, der Stand kommt mit dem Namen zurück
+  await s.click('[data-akt=themenAendern]'); await s.click('[data-leeren]'); await s.click('.blatt [data-ok]');
+  await s.waitForSelector('.grosse [data-akt=themenOrdner]'); await s.waitForSelector('.grosse [data-akt=themenSelbst]');
+  assert.deepEqual((await da()).klausur, []);
+  await s.click('.grosse [data-akt=themenOrdner]'); await s.waitForSelector('.themazeile'); await s.waitForTimeout(300); await s.click('.blatt [data-ok]'); await s.waitForSelector('.vthema');
+  assert.deepEqual((await da()).liste.find(t => t[0] === 'Garmethoden'), ['Garmethoden', 70]);
+  await s.evaluate(() => import('./js/sync.js').then(m => m.gleicheAlles()));
+  assert.deepEqual(g.json(P).vorbereitungen.find(v => v.id === 'k-1').frueher.map(t => [t.titel, t.stand]), [['Alles über Segel', 55]]);
+  await fertig(s);
+  // Frisch verbundenes Gerät, direkt auf der Seite: Ordner und Text kommen erst danach an
+  const h = g.json(P); h.vorbereitungen[0].themen = [{ id: 'x', titel: 'Backen', stand: null }]; delete h.vorbereitungen[0].blattStand;
+  const S2 = g.json('dashboard-daten/schule.json'); S2.klausuren.find(k => k.id === 'k-1').themen = ['Backen'];
+  const s2 = await auf({ github: new FalschesGitHub({ ...g.dateien, [P]: JSON.stringify(h), 'dashboard-daten/schule.json': JSON.stringify(S2) }), token: 'github_pat_test', dokumente: {}, gemini: k, hash: '#fach=physik&arbeit=k-1' });
+  await s2.waitForSelector('.abgleich >> text=hat 9 Themen, hier steht 1. Aktualisieren?'); await s2.click('[data-akt=abgleichNein]'); await s2.waitForSelector('.abgleich', { state: 'detached' });
+  await fertig(s2);
+});
+
 test('Themenliste ohne lesbaren Inhalt: sagt warum und verbraucht nichts', async () => {
   const k = new FalschesGemini(() => THEMEN), d = dokumente();
   d['schule-daten/physik/index.json'].eintraege = [];

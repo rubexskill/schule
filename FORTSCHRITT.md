@@ -14,6 +14,32 @@ Zum Weitermachen reicht: „mach weiter“. Dann `GESCHMACK.md` und diese Datei 
 - **Schritt 7 – Tests und Politur:** Rundgang durch alle Seiten in 7 Größen (iPad quer, hoch, mini, geteilt, iPhone, kleines iPhone, iPhone quer). Whiteboard bei 4-fach gebremstem Prozessor: unter 3 ms eigene Rechenzeit pro Stiftbewegung, auch auf einer vollen Seite. Das Bild für den Lehrer entsteht nur, wenn der Stift nicht aufliegt.
 - **Version 9 – nach dem ersten Test auf dem iPad:** siehe „Was in Version 9 anders ist“.
 - **Version 10 – nach der ersten echten Stunde:** Handschrift, Quellen, Themenliste. Siehe „Was in Version 10 anders ist“.
+- **Version 11:** Zahlen als Zahl lesen, alte Themenliste neu erzeugen. Siehe gleich hier drunter.
+
+## Was in Version 11 anders ist
+**1. Zahlen**
+- **Ursache:** Die Anweisung an den Lehrer sagte „Schau dir jedes Zeichen einzeln an“ und „frag bei jedem Zweifel nach“. So wurde aus 11 „zwei Einsen“.
+- **Jetzt:** Ziffern nebeneinander sind eine Zahl. Er beschreibt keine Zeichen mehr, sondern spricht über die Zahl oder den Term.
+- **Im Zusammenhang:** Zu jeder Aufgabe legt der Lehrer die Lösung ab (du siehst sie nicht). Kommt beim genauen Lesen dasselbe heraus, sagt er „Richtig, 11“ und fragt nicht nach. Das Lese-Modell kennt nur die Aufgabe, nicht die Lösung, sonst würde es sie hineinlesen.
+- **Nachfragen** nur, wenn es wirklich zwei Lesarten gibt: „Meinst du 11 oder 1 und 1?“ Ob zwei Einsen eng oder weit auseinander stehen, misst die App an deinen Strichen.
+- **Testfälle:** 11, 17, 71, 1/7, 1,7, 2³, dazu falsche Antworten, die falsch bleiben müssen.
+
+**2. Themenliste**
+- Weicht deine Liste vom Themenblatt ab, steht das oben auf der Seite: „Deine Themenliste (S. …) hat 14 Themen, hier stehen 7. Aktualisieren?“ „So lassen“ blendet es dauerhaft aus.
+- „Themen → Ändern“ hat unten „Neu aus dem Ordner“ (fragt vorher nach) und „Alle löschen“. Ist alles gelöscht, kommt die Auswahl „Aus dem Ordner / Themen selbst nennen“ wieder.
+- Ersetzt wird erst beim „Sichern“. „Abbrechen“ lässt die alte Liste stehen.
+- **Lernstand:** Gleicher Name behält den Stand. Geübte Themen, die in der neuen Liste fehlen, zeigt die App an, und du kannst sie mit einem Tipp behalten. Sonst bleibt ihr Stand gespeichert und kommt mit dem Namen zurück.
+
+**So habe ich geprüft:** alle Testreihen, dazu lokal dein echter Info-Ordner: Hinweis erscheint, aus 7 werden 14 Themen, 1 Anfrage. Gemini war dabei nachgebaut. Ob das echte Modell Zahlen jetzt richtig ausspricht, zeigt erst deine nächste Stunde.
+
+## Version 11 testen, ohne viel zu verbrauchen
+Zusammen **1 Anfrage für die Themen** und **1 Live-Gespräch mit einigen kleinen Lese-Anfragen**.
+1. App ganz schließen und neu öffnen, bis unten „Version 11“ steht (manchmal zwei Starts).
+2. Info → Arbeit vorbereiten. Oben steht der Hinweis mit 14 und 7. „Aktualisieren“ (**1 Anfrage**), vergleichen, „Sichern“. Danach stehen 14 Themen da, der Hinweis ist weg.
+3. „Ändern“ → ganz unten müssen „Neu aus dem Ordner“ und „Alle löschen“ stehen. Mit „Abbrechen“ wieder raus (**0 Anfragen**).
+4. Bei einem Thema „Üben“ (**1 Live-Gespräch**). Sag: „Stell mir nacheinander kurze Aufgaben mit den Lösungen 11, 17, 71, 1/7, 1,7 und 2 hoch 3.“ Schreib die Lösungen hin. Er soll „Richtig, 11“ sagen, nie „zwei Einsen“.
+5. Schreib einmal absichtlich 17 statt 11. Das muss er als falsch erkennen.
+6. Klappt etwas nicht: Einstellungen → Fehlerprotokoll → „Kopieren“ und Claude schicken, dazu ein Bildschirmfoto.
 
 ## Was in Version 10 anders ist
 **1. Handschrift**
@@ -48,18 +74,6 @@ Zum Weitermachen reicht: „mach weiter“. Dann `GESCHMACK.md` und diese Datei 
 
 - Was das heißt: Die neue Art Bild hilft klar. Die Werte selbst sagen nichts über Gemini, denn die kleinen Programme sind für einzelne, eng ausgeschnittene Zeilen gebaut. Schneidet man die Zeile vorher aus und hat genug Pixel, lesen sie altes und neues Bild etwa gleich gut (41 und 39 von 158 fehlerfrei). Bei wenig Auflösung waren es 28 und 38. Der Gewinn kommt also vom Ausschnitt, kaum vom Weglassen der Karos.
 - **Nicht prüfbar hier:** das echte Gemini, dein iPad und deine Schrift.
-
-## Version 10 testen, ohne viel zu verbrauchen
-Zusammen etwa **2 Anfragen für die Themenliste** und **1 Live-Gespräch mit 2 bis 4 kleinen Lese-Anfragen**.
-1. App ganz schließen und neu öffnen, bis unten „Version 10“ steht (manchmal zwei Starts). In den Einstellungen „Andere Anfragen heute“ merken.
-2. Fach → Ordner → „Datei“ → das PDF **mit dem Themenblatt** (das lange mit 79 Seiten). Den Text liest das iPad selbst, die etwa 20 Bildseiten gehen mit **1 Anfrage** raus. Bei anderen Blättern nicht auf „Lesen“ tippen, das wären weitere Anfragen.
-3. Oben steht „Ist das eure Themenliste?“ → „Ansehen“ → „Ja, das ist sie“ (**0 Anfragen**).
-4. Arbeit vorbereiten → „Aus dem Ordner“ (**1 Anfrage**). Vergleich: Sind alle 14 Themen da, genau so benannt? Tipp auf eine Quelle: Passt die Seite? „Sichern“.
-5. Bei einem Thema „Erklären“ (**1 Live-Gespräch**). In diesem einen Gespräch:
-   - Schreib eine Rechnung mit Hochzahl, eine Zahlenreihe mit 1 und 7 und einen Satz. Frag jedes Mal: „Was steht da?“
-   - Schreib eine 4 mit etwas Undeutlichem dahinter. Er soll nachfragen, nicht raten.
-   - Sag: „Zeig mir, wo das im Heft steht.“ Das Blatt muss aufgehen, die Stelle gelb sein.
-6. Zähler vergleichen. Klappt etwas nicht: Einstellungen → Fehlerprotokoll → „Kopieren“ und Claude schicken, dazu ein Bildschirmfoto der Stelle.
 
 ## Was in Version 9 anders ist
 **Was schiefging**
@@ -122,7 +136,7 @@ Zusammen etwa **2 Anfragen für die Themenliste** und **1 Live-Gespräch mit 2 b
 **So prüfst du es (2 Minuten):** Führ ein Gespräch mit etwa 10 Antworten. In den Einstellungen steht dann z. B. „1 Verbindung, 10 Antworten“. Vergleich das mit „RPD“ bei `gemini-live-1` in [AI Studio](https://aistudio.google.com/rate-limit). Steht dort 1, stimmt der Zähler. Steht dort etwa 10, sag mir Bescheid, dann stelle ich ihn auf Antworten um.
 
 ## Was noch fehlt oder ungeprüft ist
-- **Version 10 ist nur gegen ein nachgebautes Gemini getestet.** Ob Live die Handschrift jetzt wirklich sicher liest, zeigt erst deine nächste Stunde. Version 9 lief auf dem iPad, auch eine echte Live-Stunde.
+- **Version 11 ist nur gegen ein nachgebautes Gemini getestet.** Ob Live Handschrift und Zahlen jetzt wirklich sicher liest, zeigt erst deine nächste Stunde. Version 9 lief auf dem iPad, auch eine echte Live-Stunde.
 - **Von mir nie auf echtem iPad, iPhone oder mit echtem Pencil getestet**, nur in Chromium mit nachgeahmtem Stift. Safari kann sich bei Mikrofon, Ton und Tastatur anders verhalten. Bitte zuerst prüfen: Stiftgefühl, Handballen, ob der Lehrer zu hören ist.
 - Sprechen in Vokabeln und Themenliste geht auf manchen iPads nicht in der Home-Bildschirm-App. Dann kommt ein Hinweis und du tippst oder nimmst das Mikrofon der Tastatur.
 - Ohne Live liest das iPad die Antworten mit seiner eigenen Stimme vor. Das klingt schlechter.
