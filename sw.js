@@ -1,10 +1,10 @@
 // Service Worker: App startet offline. Version immer zusammen mit js/version.js hochzählen.
-const VERSION = 1;
+const VERSION = 2;
 const CACHE = `schule-v${VERSION}`;
 const DATEIEN = [
   './', 'index.html', 'manifest.json', 'css/app.css', 'css/tafel.css', 'fonts/inter.woff2',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
-  ...['akt', 'app', 'blatt', 'dateien', 'einstellungen', 'fach', 'faecher', 'farben', 'formulare', 'geste', 'github', 'hilfe', 'hoehe', 'lernen', 'mischen', 'rand', 'speicher', 'sprache', 'start', 'sync', 'version', 'vokabelplan', 'weg', 'zeit'].map(n => `js/${n}.js`),
+  ...['akt', 'app', 'bilder', 'blatt', 'brett', 'dateien', 'einstellungen', 'fach', 'faecher', 'farben', 'formulare', 'geste', 'github', 'hilfe', 'hinzufuegen', 'hoehe', 'lehrer', 'lernen', 'mischen', 'rand', 'speicher', 'sprache', 'start', 'strich', 'sync', 'tafel', 'tafeln', 'version', 'vokabelplan', 'weg', 'zeit'].map(n => `js/${n}.js`),
 ];
 
 self.addEventListener('install', e => {

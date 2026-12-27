@@ -109,3 +109,15 @@ export async function seite(browser, url, { groesse = [1180, 820], dichte = 1, z
   await s.waitForTimeout(300);
   return s;
 }
+
+/** Echter Apple-Pencil-Ersatz (Zeiger „pen“ mit Druck) und mehrere Finger. */
+export async function zeiger(s) {
+  const c = await s.context().newCDPSession(s), warte = ms => s.waitForTimeout(ms);
+  const maus = (type, [x, y, force = .5], buttons) => c.send('Input.dispatchMouseEvent', { type, x, y, force, pointerType: 'pen', button: 'left', buttons, clickCount: 1 });
+  const tippe = (type, P) => c.send('Input.dispatchTouchEvent', { type, touchPoints: P.map(([x, y], id) => ({ x, y, id })) });
+  return {
+    tippe,
+    async stift(P, halten = 0) { await maus('mousePressed', P[0], 1); for (const p of P.slice(1)) await maus('mouseMoved', p, 1); if (halten) await warte(halten); await maus('mouseReleased', P.at(-1), 0); },
+    async finger(P) { await warte(400); await tippe('touchStart', [P[0]]); for (const p of P.slice(1)) { await tippe('touchMove', [p]); await warte(12); } await tippe('touchEnd', []); },
+  };
+}

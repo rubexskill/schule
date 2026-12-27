@@ -28,6 +28,7 @@ function textListe(b = [], l = [], f = []) {
   return [...new Set([...f, ...l])].filter(x => !weg.has(x)).sort();
 }
 
+const STRICHE = new Set(['striche', 'lehrer']);
 function eintrag(b, l, f) {
   if (gleich(l, f)) return f;
   if (b !== undefined) {
@@ -40,7 +41,9 @@ function eintrag(b, l, f) {
   const neuer = stempel(l) > stempel(f) ? l : f;
   if (!istObjekt(l) || !istObjekt(f)) return neuer;
   const aus = { ...neuer };
-  for (const k of Object.keys(aus)) if (istTextListe(l[k]) && istTextListe(f[k])) aus[k] = textListe(b?.[k], l[k], f[k]);
+  for (const k of Object.keys(aus)) if (!STRICHE.has(k) && istTextListe(l[k]) && istTextListe(f[k])) aus[k] = textListe(b?.[k], l[k], f[k]);
+  // Auf zwei Geräten auf dieselbe Whiteboard-Seite geschrieben: Beides bleibt stehen.
+  for (const k of STRICHE) if (istEintragsListe(l[k]) && istEintragsListe(f[k])) aus[k] = liste(b?.[k], l[k], f[k]);
   return aus;
 }
 
