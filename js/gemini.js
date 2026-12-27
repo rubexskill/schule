@@ -65,9 +65,9 @@ const warte = (ms, signal) => new Promise((ok, nein) => { const u = setTimeout(o
 /** Merkt, ob die App zwischendurch im Hintergrund war: Dann bricht iOS laufende Anfragen ab. */
 function hintergrund() {
   let war = document.hidden;
-  const f = () => { war ||= document.hidden; };
-  document.addEventListener('visibilitychange', f);
-  return { get war() { return war; }, neu() { war = document.hidden; }, ende: () => document.removeEventListener('visibilitychange', f) };
+  const f = () => { war ||= document.hidden; }, zu = () => { war = true; };        // pagehide: Die App wird gerade geschlossen oder neu geladen
+  document.addEventListener('visibilitychange', f); addEventListener('pagehide', zu); addEventListener('beforeunload', zu);
+  return { get war() { return war; }, neu() { war = document.hidden; }, ende() { document.removeEventListener('visibilitychange', f); removeEventListener('pagehide', zu); removeEventListener('beforeunload', zu); } };
 }
 /** Bis die App wieder vorne ist und das Netz da ist (nach dem Aufwachen dauert das manchmal ein paar Sekunden) */
 async function wiederDa(signal) {

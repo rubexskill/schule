@@ -177,13 +177,82 @@ test('Fehler: höchstens zwei Anfragen, klarer Grund am Blatt und im Protokoll, 
   await fertig(s);
 });
 
-test('Abgestürzt beim Lesen: keine Schleife, sondern Grund und neuer Versuch auf Knopfdruck', async () => {
-  const k = new FalschesGemini(d => gelesen(d)), d = dokumente();
+const lage = s => s.evaluate(() => new Promise(ok => { const r = indexedDB.open('schule'); r.onsuccess = () => { const q = r.result.transaction('dateien').objectStore('dateien').getAllKeys(); q.onsuccess = () => { r.result.close(); ok(q.result.filter(k => k.startsWith('zwischen:')).length); }; }; }));
+test('App geht beim PDF-Lesen zu: macht auf derselben Seite weiter, kein Neustart; zweimal dieselbe Seite: Schluss', async () => {
+  const k = new FalschesGemini(d => gelesen(d)), s = await auf({ gemini: k });
+  // Ab Seite 31 hängt das Lesen, als hätte iOS die App angehalten
+  await s.route(/js\/bilder\.js/, async r => { const a = await r.fetch(); await r.fulfill({ response: a, body: (await a.text()).replace("export const pdfInhalt = (pfad, nr) => mitPdf(", "export const pdfInhalt = (pfad, nr) => (window.gelesen = [...(window.gelesen ?? []), nr], nr >= (window.halt ?? 31)) ? new Promise(() => {}) : mitPdf(") }); });
+  await s.reload(); await s.waitForSelector('.ordnerknoepfe');
+  await rein(s, [pdf('Skript.pdf', textPdf)]);
+  await s.waitForSelector('.lstand.laeuft >> text=Liest Seite 31 von 60', { timeout: 15e3 });
+  assert.equal(await lage(s), 30);
+  await s.addInitScript(() => { window.halt = 99; });
+  await s.reload();
+  await s.waitForSelector('#meldung >> text=Mache weiter, wo ich aufgehört habe (Seite 31 von 60)');
+  await s.waitForSelector('.lstand.gut >> text=Gelesen · 60 Seiten', { timeout: 15e3 });
+  assert.equal(await s.evaluate(() => Math.min(...window.gelesen)), 31);       // 1 bis 30 kommen aus dem Zwischenstand
+  assert.equal(k.anfragen.length, 0); assert.equal(await lage(s), 0);
+  const T = await text(s, (await eintraege(s))[0].id); assert.equal(T.length, TEXTSEITEN); assert.match(T[29][1], /Stichwort30 /);
+  await fertig(s);
+  const d = dokumente(), x = { was: 'PDF lesen', text: 'Seite 12 von 43' };
   d['schule-daten/physik/index.json'].eintraege.push({ id: 'x1', titel: 'Riesig', art: 'arbeitsblatt', datum: '2027-03-05', inhalt: '', themen: [], dateien: ['schule-daten/physik/dateien/x1-1.pdf'], ungelesen: true });
-  const s = await auf({ gemini: k, dokumente: d, geraet: { arbeit: { 'lesen:physik:x1': { was: 'PDF lesen', text: 'Seite 12 von 43' }, Themenliste: { was: 'Themenliste', text: 'Anfrage an gemini-3.5-flash-lite, 0,1 MB' } } } });
-  await s.waitForSelector('.lstand.fehler >> text=ging beim Lesen zu');
-  assert.match((await protokoll(s)).join('\n'), /PDF lesen: App ging währenddessen zu \(Seite 12 von 43\)/);
-  assert.equal(k.anfragen.length, 0);
+  const s2 = await auf({ dokumente: d, geraet: { arbeit: { 'lesen:physik:x1': x }, abstuerze: { x1: 'Seite 12 von 43' } } });
+  await s2.waitForSelector('.lstand.fehler >> text=zweimal an derselben Stelle zu');
+  assert.match((await protokoll(s2)).join('\n'), /PDF lesen: App ging währenddessen zu \(Seite 12 von 43\)/);
+  await fertig(s2);
+});
+
+test('App geht beim Bilderlesen zu: fertige Seiten nicht noch einmal, die offene Anfrage genau einmal neu', async () => {
+  let haengt = true;
+  const k = new FalschesGemini(d => (haengt && k.anfragen.length === 2 ? new Promise(() => {}) : gelesen(d))), s = await auf({ gemini: k });
+  await rein(s, [pdf('Scan.pdf', scanPdf)]);
+  await s.waitForSelector(`.lstand.offen >> text=${SCANSEITEN} Bildseiten`); await s.click('[data-akt=bilderLesen]');
+  await bis(s, () => JSON.parse(localStorage.getItem('schule.geraet.arbeit') ?? '{}')['Bildseiten lesen']?.text?.startsWith('Anfrage') && JSON.parse(localStorage.getItem('schule.geraet.auftraege'))['bilder:physik'].hoechstens === 1, null, 30e3);
+  while (k.anfragen.length < 2) await s.waitForTimeout(50);
+  haengt = false;
+  await s.reload();
+  await s.waitForSelector('#meldung >> text=Mache weiter, wo ich aufgehört habe (noch 20 Bildseiten)');
+  await s.waitForSelector('.lstand.gut', { timeout: 30e3 });
+  assert.deepEqual(k.anfragen.map(a => a.daten.contents[0].parts.filter(p => p.inlineData).length), [25, 20, 20]);
+  await s.reload(); await s.waitForTimeout(1500);
+  assert.equal(k.anfragen.length, 3); assert.equal(await s.evaluate(() => localStorage.getItem('schule.geraet.auftraege')), null);
+  await fertig(s);
+  // Schon einmal neu gestellt und wieder unterbrochen: nicht noch einmal
+  const d = dokumente(); d['schule-daten/physik/index.json'].eintraege.push({ id: 'x1', titel: 'Scan', art: 'heft', datum: '2027-03-05', inhalt: '', themen: [], dateien: ['schule-daten/physik/dateien/x1-1.png'], seiten: 1, umfang: [1], bildSeiten: [1], fassung: 2, ungelesen: true });
+  const s2 = await auf({ gemini: k, dokumente: d, geraet: { arbeit: { 'Bildseiten lesen': { was: 'Bildseiten lesen', text: 'Anfrage an gemini-3.5-flash-lite, 0,1 MB' } }, auftraege: { 'bilder:physik': { neu: 1, starts: 1, hoechstens: 1, zeit: Date.now() } } } });
+  await s2.waitForSelector('#meldung >> text=zweimal unterbrochen');
+  assert.equal(k.anfragen.length, 3); await fertig(s2);
+});
+
+test('App im Hintergrund: iOS bricht die Anfrage ab, sie geht genau einmal neu raus, sobald die App wieder vorne ist', async () => {
+  const k = new FalschesGemini(d => gelesen(d)), s = await auf({ gemini: k });
+  await s.evaluate(() => { const echt = window.fetch; window.weg = 0; window.abbrueche = 1; window.fetch = (u, o) => (/generateContent/.test(u) && window.abbrueche-- > 0 ? new Promise((_, nein) => { window.weg++; Object.defineProperty(document, 'hidden', { configurable: true, get: () => window.zu }); window.zu = true; document.dispatchEvent(new Event('visibilitychange')); setTimeout(() => nein(new TypeError('Load failed')), 100); }) : echt(u, o)); });
+  await rein(s, [datei('a.png', 'image/png', png)]);
+  await bis(s, () => window.weg === 1); await s.waitForTimeout(900);
+  assert.equal(k.anfragen.length, 0);                              // solange sie im Hintergrund ist, passiert nichts
+  await s.evaluate(() => { window.zu = false; document.dispatchEvent(new Event('visibilitychange')); });
+  await s.waitForSelector('.lstand.gut'); assert.equal(k.anfragen.length, 1);
+  assert.match((await protokoll(s)).join('\n'), /Unterbrochen nach \d+ s, App war im Hintergrund\. Einmal neu gestellt/);
+  // Zweimal hintereinander unterbrochen: klare Meldung, keine dritte Anfrage
+  await s.evaluate(() => { window.abbrueche = 9; window.weg = 0; setInterval(() => { window.zu = false; document.dispatchEvent(new Event('visibilitychange')); }, 700); });
+  await rein(s, [datei('b.png', 'image/png', png)]);
+  await s.waitForSelector('.lstand.fehler >> text=Zweimal abgebrochen'); assert.equal(await s.evaluate(() => window.weg), 2);
+  await fertig(s);
+});
+
+test('App geht während der Themenliste zu: macht von selbst weiter, das Ergebnis wartet, bis es gesichert ist', async () => {
+  let haengt = true;
+  const k = new FalschesGemini(d => (haengt ? new Promise(() => {}) : THEMEN)), s = await auf({ gemini: k });
+  await rein(s, [pdf('Skript.pdf', textPdf)]); await s.waitForSelector('.lstand.gut');
+  await s.evaluate(() => { location.hash = '#fach=physik&arbeit=frei'; }); await s.click('[data-akt=themenOrdner]');
+  while (!k.anfragen.length) await s.waitForTimeout(50);
+  haengt = false;
+  await s.goto(S.url + '?neu');                                       // iOS öffnet die App danach auf der Startseite
+  await s.waitForSelector('#meldung >> text=Deine Themenliste ist fertig'); assert.equal(k.anfragen.length, 2);
+  await s.click('#meldung button'); await s.waitForSelector('.abgleich >> text=Deine neue Themenliste ist fertig: 2 Themen');
+  await s.click('[data-akt=entwurfAuf]'); await s.waitForSelector('.themazeile'); await s.click('.blatt [data-zu]'); await s.waitForTimeout(400);
+  await s.reload(); await s.click('[data-akt=entwurfAuf]'); await s.click('.blatt [data-ok]'); await s.waitForSelector('.vthema');
+  assert.equal(await s.locator('.abgleich').count(), 0); assert.equal(k.anfragen.length, 2);
   await fertig(s);
 });
 
@@ -330,4 +399,4 @@ test('Blatt auf dem Whiteboard: ganzes PDF, aber nur die Seiten in der Nähe lie
 });
 
 // Einzelne Tests: NUR=Ordner node --test tests/ordner.test.mjs
-describe('Ordner', { concurrency: 2 }, () => { for (const [n, f] of liste) if (!process.env.NUR || new RegExp(process.env.NUR).test(n)) einzeln(n, f); });
+describe('Ordner', { concurrency: 3 }, () => { for (const [n, f] of liste) if (!process.env.NUR || new RegExp(process.env.NUR).test(n)) einzeln(n, f); });
