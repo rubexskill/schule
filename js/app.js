@@ -27,7 +27,8 @@ const SPAETER = {
 
 addEventListener('error', e => { if (e.error) unerwartet(e); });
 addEventListener('unhandledrejection', unerwartet);
-let jetzt = null, seite = null, nr = 0;
+addEventListener('aktfehler', e => { unerwartet({ error: e.detail }); meldung(neuDa ? 'Die App ist inzwischen neuer.' : 'Das ging gerade nicht. Versuch es noch einmal.', neuDa ? { text: 'Neu laden', tu: () => location.reload() } : null, 5000); });
+let jetzt = null, seite = null, nr = 0, neuDa = false;
 const el = $('#seite'), app = $('#app');
 const zeichne = () => { try { seite?.zeichne?.(el, jetzt); } catch (e) { console.error('Seite', jetzt, e); unerwartet(e); } };
 
@@ -36,9 +37,11 @@ async function wechsle() {
   if (w.umleiten) return geh(w.umleiten, { ersetzen: true });
   let modul = SEITEN[w.seite];
   try { modul ??= SEITEN[w.seite] = await SPAETER[w.seite](); }
-  catch (e) { console.error(e); return meldung('Dieser Teil ließ sich nicht laden. Bist du offline?'); }
+  catch (e) { console.error(e); return neuDa ? location.reload() : meldung('Dieser Teil ließ sich nicht laden. Bist du offline?', { text: 'Nochmal', tu: wechsle }); }
   if (n !== nr) return;
   if (seite?.weg && seite !== modul) await seite.weg();
+  // Seit dem Start kam eine neue Version: beim Seitenwechsel neu laden, statt alte und neue Teile zu mischen
+  if (neuDa && vorher && !istOffen() && !geraet.hole('arbeit')) return location.reload();
   jetzt = w; seite = modul;
   document.documentElement.dataset.seite = w.seite;
   if (w.seite === 'tafel') return modul.oeffne(w, vorher);
@@ -71,6 +74,8 @@ beiAenderung(pfad => {
 });
 await wechsle();
 starteSync().then(() => import('./lesen.js')).then(m => m.liesOffene().then(() => m.suchAlleProben())).catch(() => {});
+// Schon da, bevor man tippt: Kamera und Dateiauswahl gehen auf iOS nur direkt im Antippen auf
+setTimeout(() => { import('./hinzufuegen.js').catch(() => {}); import('./aufnahme.js').catch(() => {}); }, 2500);
 setTimeout(() => import('./auswerten.js').then(m => m.holeNach()).catch(() => {}), 6000);
 navigator.storage?.persist?.().catch(() => {});
 
@@ -89,7 +94,7 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (!hatte) { hatte = true; return; }   // allererste Installation
     if (neu) return;
-    neu = true;
+    neu = neuDa = true;
     if (istOffen() || jetzt?.seite !== 'start') meldung('Neue Version da', { text: 'Neu laden', tu: () => location.reload() }, 12000);
     else location.reload();
   });

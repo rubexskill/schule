@@ -61,6 +61,14 @@ const fehlerText = (status, f) => {
 export const teil = async blob => ({ inlineData: { mimeType: blob.type || 'application/octet-stream', data: alsBase64(new Uint8Array(await blob.arrayBuffer())) } });
 
 const HOECHSTENS = 95e6;
+/** Abbrechen per Knopf oder nach Ablauf der Zeit, je nachdem, was zuerst kommt. */
+function mitFrist(signal, ms) {
+  const zeit = AbortSignal.timeout(ms);
+  if (!signal || AbortSignal.any) return signal ? AbortSignal.any([signal, zeit]) : zeit;
+  const c = new AbortController();
+  for (const s of [signal, zeit]) { if (s.aborted) c.abort(s.reason); s.addEventListener('abort', () => c.abort(s.reason), { once: true }); }
+  return c.signal;
+}
 const warte = (ms, signal) => new Promise((ok, nein) => { const u = setTimeout(ok, ms); signal?.addEventListener('abort', () => { clearTimeout(u); nein(signal.reason); }, { once: true }); });
 /** Merkt, ob die App zwischendurch im Hintergrund war: Dann bricht iOS laufende Anfragen ab. */
 function hintergrund() {
@@ -111,7 +119,7 @@ export async function frage(teile, { art = 'klug', wofuer = 'Gemini', schema, sy
       zaehleAnfrage(m);          // vorher zählen: Stürzt die App ab, ist die Anfrage trotzdem verbraucht
       arbeit.stand(`Anfrage an ${m}, ${gross}`);
       try {
-        a = await fetch(`${API}/models/${m}:generateContent`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': schluessel }, body: daten, signal: signal ?? AbortSignal.timeout(180e3), referrerPolicy: 'no-referrer', credentials: 'omit' });
+        a = await fetch(`${API}/models/${m}:generateContent`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': schluessel }, body: daten, signal: mitFrist(signal, 180e3), referrerPolicy: 'no-referrer', credentials: 'omit' });
         j = await a.json();
       } catch (e) {
         if (signal?.aborted) throw e;
@@ -145,7 +153,7 @@ const lies = t => { const o = JSON.parse(t.replace(/^\s*```(?:json)?\s*|\s*```\s
 /** Schlüssel prüfen, ohne etwas vom Tageslimit zu verbrauchen. */
 export async function teste(schluessel = geraet.hole('gemini')) {
   let a;
-  try { a = await fetch(`${API}/models?pageSize=1`, { headers: { 'x-goog-api-key': schluessel }, referrerPolicy: 'no-referrer', credentials: 'omit' }); }
+  try { a = await fetch(`${API}/models?pageSize=1`, { signal: AbortSignal.timeout(20e3), headers: { 'x-goog-api-key': schluessel }, referrerPolicy: 'no-referrer', credentials: 'omit' }); }
   catch { throw new KiFehler('Keine Verbindung zu Google.'); }
   if (!a.ok) throw new KiFehler(a.status === 400 || a.status === 401 ? 'Diesen Schlüssel kennt Google nicht. Hast du ihn ganz kopiert?' : fehlerText(a.status, (await a.json().catch(() => ({}))).error));
 }

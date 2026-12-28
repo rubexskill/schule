@@ -5,7 +5,7 @@ import { fach as holeFach } from './faecher.js';
 import { GESPROCHEN } from './auftrag.js';
 import { frage, hatSchluessel } from './gemini.js';
 import { blatt, meldung, formular } from './blatt.js';
-import { hoereZu, kannSprache } from './sprache.js';
+import { hoereZu, kannSprache, sprachFehler } from './sprache.js';
 import { ansicht, quellenName, seitenZahl } from './quelle.js';
 import { setzeThemenblatt, keinThemenblatt } from './themen-ki.js';
 
@@ -23,7 +23,7 @@ export function quellenKnoepfe(fach, quellen, extra = '', vorne = '') {
  * neuHolen(): Knopf „Neu aus dem Ordner“. sichere(themen) bekommt die fertige Liste, leer ist erlaubt, wenn vorher etwas drin war.
  */
 export function themenBlatt({ fach, start = [], vielleicht = [], blatt: vorlage = null, hinweis = [], bisher = [], ersetzt = false, neuHolen = null, sichere }) {
-  let L = start.map(t => (typeof t === 'string' ? { titel: t } : { ...t })), V = [...vielleicht], R = [...bisher], anders = ersetzt, stopp = null, A = null;
+  let L = start.map(t => (typeof t === 'string' ? { titel: t } : { ...t })), V = [...vielleicht], R = [...bisher], anders = ersetzt, stopp = null, sortiert = false, A = null;
   const E = vorlage && eintrag(fach, vorlage.id), mitBlatt = !!E?.dateien?.length || L.some(t => t.quellen?.some(q => eintrag(fach, q.id)?.dateien?.length));
   const gruppe = () => {
     const G = [];
@@ -82,17 +82,18 @@ export function themenBlatt({ fach, start = [], vielleicht = [], blatt: vorlage 
   });
   function sprich() {
     if (stopp) return stopp();
+    if (sortiert) return;
     if (!kannSprache()) { $('[data-neu]', b.el).focus(); return meldung('Benutz hier das Mikrofon auf der Tastatur.'); }
     const zeig = t => { const h = $('[data-hoert]', b.el); if (h) { h.hidden = !t; h.textContent = t; } };
     $('[data-mikro]', b.el).classList.add('rot');
     zeig('Ich höre … Nenn die Themen, dann tipp noch einmal aufs Mikrofon.');
-    stopp = hoereZu({ zwischen: zeig, fertig: async ({ text, fehler }) => {
+    stopp = hoereZu({ zwischen: zeig, fertig: async ({ text, fehler, sofort }) => {
       stopp = null;
       if (!b.el.isConnected) return;
       $('[data-mikro]', b.el)?.classList.remove('rot');
-      if (!text) { zeig(''); return meldung(fehler ? 'Sprechen geht hier nicht. Benutz das Mikrofon auf der Tastatur.' : 'Nichts verstanden.'); }
+      if (!text) { zeig(''); return fehler ? sprachFehler({ fehler, sofort }, sprich, { text: 'Lieber tippen', tu: () => $('[data-neu]', b.el)?.focus() }) : meldung('Nichts verstanden.'); }
       let t = zerlege(text);
-      if (hatSchluessel() && navigator.onLine) try { zeig('Wird sortiert …'); const a = await frage([`Fach: ${holeFach(fach).name}\n„${text}“`], { art: 'viel', wofuer: 'Themen sortieren', schema: GESPROCHEN.schema, system: GESPROCHEN.system }); if (a.themen?.length) t = a.themen.map(String); } catch { /* dann eben selbst zerlegt */ }
+      if (hatSchluessel() && navigator.onLine) try { sortiert = true; zeig('Wird sortiert …'); const a = await frage([`Fach: ${holeFach(fach).name}\n„${text}“`], { art: 'viel', wofuer: 'Themen sortieren', schema: GESPROCHEN.schema, system: GESPROCHEN.system }); if (a.themen?.length) t = a.themen.map(String); } catch { /* dann eben selbst zerlegt */ } finally { sortiert = false; }
       if (b.el.isConnected) nimm(t);
     } });
   }

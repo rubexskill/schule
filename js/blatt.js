@@ -3,7 +3,7 @@ import { $, $$, html, roh, passend } from './hilfe.js';
 import { FARBEN, punkt } from './farben.js';
 import { beiAenderung } from './speicher.js';
 import { px, proBild, beginnt, endet } from './geste.js';
-import { schluckeKlick } from './akt.js';
+import { schluckeKlick, kurzTaub } from './akt.js';
 
 const offen = [];
 export const istOffen = () => offen.length > 0;
@@ -79,6 +79,7 @@ export function blatt({ titel, inhalt, art = '', kopf = '', abbruch = false, rec
       offen.splice(i, 1);
       if (el.contains(document.activeElement)) document.activeElement.blur();
       s.classList.add('geht');
+      kurzTaub();
       setTimeout(() => s.remove(), ZU_MS);
       ab();
       beimZu?.();
@@ -93,6 +94,8 @@ export function blatt({ titel, inhalt, art = '', kopf = '', abbruch = false, rec
   };
   const ab = beiAenderung(n => { if (dateien.includes(n)) b.sanft(); });
   let unten = null;
+  // Doppelt auf „Fertig“ getippt: Der zweite Tipp darf nichts mehr sichern
+  for (const n of ['click', 'submit']) s.addEventListener(n, e => { if (!offen.includes(b)) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
   s.addEventListener('pointerdown', e => { unten = e.target; });
   s.addEventListener('click', e => { if (e.target.closest('[data-zu]')) b.zu(); else if (e.target === dunkel && unten === dunkel) b.beiseite(); });
   ziehbar(b, dunkel);
@@ -261,8 +264,10 @@ export function formular({ titel, felder, werte = {}, speichern, loeschen, text 
   form.addEventListener('submit', async e => {
     e.preventDefault();
     const knopf = $('[data-fertig]', b.el), fehler = $('[data-fehler]', form);
+    if (knopf.disabled) return;
     knopf.disabled = true;
-    const text = await speichern(lies());
+    let text;
+    try { text = await speichern(lies()); } catch (x) { console.warn(x); text = 'Das ließ sich nicht sichern. Versuch es noch einmal.'; }
     knopf.disabled = false;
     if (typeof text === 'string') { fehler.textContent = text; fehler.hidden = false; fehler.scrollIntoView({ block: 'nearest' }); } else b.zu();
   });

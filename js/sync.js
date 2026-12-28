@@ -82,11 +82,12 @@ async function ladeHoch(pfad, d) {
   await fertigDatei(pfad, d);
 }
 
+const ohneNetz = e => e instanceof TypeError || e.name === 'TimeoutError' || e.name === 'AbortError';
 export const fehlerText = e =>
   e.status === 401 ? 'GitHub-Schlüssel ungültig oder abgelaufen' :
   e.status === 403 ? 'Der Schlüssel darf hier nicht schreiben (Contents: Read and write)' :
   e.status === 404 ? 'Repo nicht gefunden – hat der Schlüssel Zugriff auf „zentrale“?' :
-  e instanceof TypeError ? 'Keine Verbindung' : e.message;
+  ohneNetz(e) ? 'Keine Verbindung' : e.message;
 
 let laeuft = null, nochmal = false;
 export function gleicheAlles() {
@@ -95,7 +96,7 @@ export function gleicheAlles() {
   laeuft = (async () => {
     melde('laeuft');
     const fehler = [];
-    const sammle = async f => { try { await f(); } catch (e) { if (e instanceof TypeError || e.status === 401) throw e; fehler.push(e); } };
+    const sammle = async f => { try { await f(); } catch (e) { if (ohneNetz(e) || e.status === 401) throw e; fehler.push(e); } };
     try {
       await liesBaum();
       // Erst die Dateien, dann die Verzeichnisse: So zeigt ein Verzeichnis nie auf etwas, das noch fehlt.
@@ -103,7 +104,7 @@ export function gleicheAlles() {
       const offeneT = await offeneTafeln();
       for (const p of new Set([...FESTE, ...bekannt().filter(p => !istTafel(p)), ...offeneT])) await sammle(() => gleicheAb(p));
       if (fehler.length) melde('fehler', fehlerText(fehler[0])); else melde('gut');
-    } catch (e) { melde(e instanceof TypeError ? 'offline' : 'fehler', fehlerText(e)); }
+    } catch (e) { melde(ohneNetz(e) ? 'offline' : 'fehler', fehlerText(e)); }
   })().finally(() => {
     laeuft = null;
     if (nochmal) { nochmal = false; setTimeout(gleicheAlles, 500); }

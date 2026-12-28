@@ -16,6 +16,8 @@ export class GitHubFehler extends Error {
 export async function frage(pfad, { methode = 'GET', daten, offen = false, art = 'application/vnd.github+json', mit = schluessel(), roh = false } = {}) {
   const rufe = t => fetch(API + pfad, {
     method: methode,
+    // Ohne Zeitlimit bliebe der Abgleich nach einem Netzwechsel für immer bei „Gleicht ab …“ stehen
+    signal: AbortSignal.timeout(roh || (daten && JSON.stringify(daten).length > 2e5) ? 180e3 : 30e3),
     cache: 'no-store',
     headers: {
       Accept: art,

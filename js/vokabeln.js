@@ -11,7 +11,7 @@ import { seitenkopf } from './fach.js';
 import { aktionen, gehalten } from './akt.js';
 import { blatt, menue, meldung } from './blatt.js';
 import { klausurForm } from './formulare.js';
-import { hoereZu, kannSprache } from './sprache.js';
+import { hoereZu, kannSprache, sprachFehler } from './sprache.js';
 import { kurzesDatum, tag } from './zeit.js';
 
 export const dateien = p => [VOKABELN, SCHULE, ANSICHT, PLAN, POOL].includes(p);
@@ -157,8 +157,12 @@ export function abfrage(vok) {
       : art === 'karten' ? html`<button class="knopf rot" data-k="falsch">Nicht gewusst</button><button class="knopf gruen" data-k="gewusst">Gewusst</button>`
         : gut ? html`<button class="knopf blau" data-k="weiter">Weiter</button>` : html`<button class="knopf zweit" data-k="doch">War richtig</button><button class="knopf blau" data-k="weiter">Weiter</button>`);
   };
-  const decke = u => { stopp?.(); urteil = u; stand = 'antwort'; vibriere(u === 'falsch' ? 30 : 10); male(); sage(v.en, 'en-GB'); };
+  // Doppelt getippt? Der zweite Tipp träfe sonst schon den nächsten Knopf und wertet, ohne dass man die Antwort gesehen hat.
+  let ab = 0;
+  const zuFrueh = () => performance.now() - ab < 350;
+  const decke = u => { ab = performance.now(); stopp?.(); urteil = u; stand = 'antwort'; vibriere(u === 'falsch' ? 30 : 10); male(); sage(v.en, 'en-GB'); };
   const werte = ok => {
+    ab = performance.now();
     const l = finde(VOKABELN, 'listen', v.liste);
     if (!erst.has(v.id)) erst.set(v.id, ok);
     aendere(VOKABELN, 'vokabeln', v.id, nachAntwort(v, ok, { test: l?.test }));
@@ -173,10 +177,10 @@ export function abfrage(vok) {
     const fuer = v, aus = hoereZu({
       sprache: nach === 'en' ? 'en-GB' : 'de-DE',
       zwischen: t => { if (v === fuer && stand === 'frage') { q('urteil').textContent = t; if (vergleiche(t, v[nach]) === 'richtig') { letzter = t; decke('richtig'); } } },
-      fertig: ({ text, fehler }) => {
+      fertig: ({ text, fehler, sofort }) => {
         stopp = null;
         if (v !== fuer || stand !== 'frage' || !b.el.isConnected) return;
-        if (fehler) { art = 'tippen'; meldung('Das Mikrofon geht hier nicht. Tipp stattdessen.'); return male(); }
+        if (fehler && !text) { male(); return sprachFehler({ fehler, sofort }, () => { if (b.el.isConnected && !stopp && v && stand === 'frage') hoere(); }, { text: 'Lieber tippen', tu: () => $('[data-a=tippen]', b.el)?.click() }); }
         if (!text) return male();
         letzter = text; decke(vergleiche(text, v[nach]));
       },
@@ -192,14 +196,14 @@ export function abfrage(vok) {
   }
   // Ein Tippen auf einen Knopf darf dem Feld nicht den Fokus nehmen, sonst rutscht der Knopf unter dem Finger weg.
   b.el.addEventListener('mousedown', e => { if (e.target.closest('[data-a],[data-r],[data-k]')) e.preventDefault(); });
-  feld.addEventListener('keydown', e => { if (e.key !== 'Enter') return; e.preventDefault(); if (stand === 'frage') pruefe(); else werte(urteil !== 'falsch'); });
+  feld.addEventListener('keydown', e => { if (e.key !== 'Enter') return; e.preventDefault(); if (e.repeat || zuFrueh()) return; if (stand === 'frage') pruefe(); else werte(urteil !== 'falsch'); });
   b.el.addEventListener('click', e => {
     const k = e.target.closest('[data-k]')?.dataset.k, a = e.target.closest('[data-a]'), r = e.target.closest('[data-r]');
     if (a) { stopp?.(); art = a.dataset.a; geraet.setze('vokArt', art); if (v) naechste(); if (art === 'tippen') feld.focus({ preventScroll: true }); else feld.blur(); return; }
     if (r) { richtung = r.dataset.r; geraet.setze('vokRichtung', richtung); if (v) naechste(); return; }
     if (!v) return;
-    if (e.target.closest('[data-karte]')) { if (stand === 'frage' && art === 'karten') decke('karte'); else if (stand === 'antwort') sage(v.en, 'en-GB'); return; }
-    if (!k) return;
+    if (e.target.closest('[data-karte]')) { if (zuFrueh()) return; if (stand === 'frage' && art === 'karten') decke('karte'); else if (stand === 'antwort') sage(v.en, 'en-GB'); return; }
+    if (!k || zuFrueh()) return;
     if (art === 'tippen') feld.focus({ preventScroll: true });       // Tastatur offen lassen, sonst springt alles
     ({ umdrehen: () => decke('karte'), pruefen: pruefe, weissnicht: () => { letzter = ''; decke('falsch'); }, mikro: hoere, weiter: () => werte(urteil !== 'falsch'), doch: () => werte(true), gewusst: () => werte(true), falsch: () => werte(false) })[k]?.();
   });

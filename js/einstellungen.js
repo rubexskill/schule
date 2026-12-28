@@ -23,7 +23,7 @@ let offen = null;
 beiZustand(() => offen?.sanft());
 aktionen.einstellungen = () => {
   if (offen) return;
-  let stunden = 0;
+  let stunden = 0, testet = false;
   offen = blatt({
     titel: 'Einstellungen', dateien: [ANSICHT], beimZu: () => { offen = null; },
     inhalt: () => {
@@ -75,10 +75,13 @@ aktionen.einstellungen = () => {
     if (e.target.closest('[data-raus]')) { geraet.setze('token', null); geraet.setze('ohneDashboard', true); gleicheAlles(); b.neu(); meldung('Schlüssel entfernt. Deine Daten bleiben auf dem Gerät.'); }
     if (e.target.closest('[data-graus]')) { geraet.setze('gemini', null); b.neu(); meldung('Gemini-Schlüssel entfernt'); }
     if (e.target.closest('[data-gtest]')) {
+      if (testet) return;
+      testet = true;
       const k = e.target.closest('[data-gtest]').firstElementChild;
       k.textContent = 'Teste …';
       const { teste } = await import('./gemini.js');
       const t = await teste().then(() => 'Funktioniert ✓', x => x.message);
+      testet = false;
       if (k.isConnected) k.textContent = t;
     }
   });

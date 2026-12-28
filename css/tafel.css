@@ -186,7 +186,7 @@
 .orb{width:2.75rem;height:2.75rem;display:grid;place-items:center;flex:none}
 .orb i{width:1.75rem;height:1.75rem;border-radius:50%;background:radial-gradient(circle at 32% 28%,#A9FFF1,#19C2AC 45%,#0A7E9E);transform:scale(calc(.78 + var(--laut,0)*.5));transition:transform .09s linear,filter .3s,opacity .3s}
 [data-z=spricht] .orb i{box-shadow:0 0 1rem .125rem rgba(47,224,201,.6)}
-[data-z=denkt] .orb i,[data-z=verbindet] .orb i{animation:puls .8s infinite alternate}
+[data-z=denkt] .orb i,[data-z=verbindet] .orb i,[data-z=erlaubnis] .orb i{animation:puls .8s infinite alternate}
 [data-z=stumm] .orb i{filter:grayscale(1);opacity:.6}
 .ztxt{font-size:.9375rem;font-weight:600;min-width:5.75rem;padding:0 .25rem 0 .125rem;white-space:nowrap}
 .schreibt .stunde{opacity:.5}

@@ -27,8 +27,8 @@ const zahlen = l => (Array.isArray(l) ? l.map(Number) : []).filter(Number.isFini
 
 export class Stunde {
   /** h: { beiZustand(name), beiLaut(0–1), beiEnde(fehler), melde(text) } */
-  constructor({ brett, schrift, ziel, h, quelle }) {
-    Object.assign(this, { brett, schrift, ziel, h, quelle, id: neueId(), protokoll: [], zustand: '', karte: null, neu: true, zuletzt: 0, geaendert: 0, start: Date.now(), aktiv: Date.now(), letzte: [] });
+  constructor({ brett, schrift, ziel, h, quelle, vorab }) {
+    Object.assign(this, { brett, schrift, ziel, h, quelle, vorab, id: neueId(), protokoll: [], zustand: '', karte: null, neu: true, zuletzt: 0, geaendert: 0, start: Date.now(), aktiv: Date.now(), letzte: [] });
     /** Welche Striche schon bekannt sind, und die neu geschriebenen der Reihe nach: { seite, id, t } */
     this.gesehen = new Set(brett.seiten.flatMap(s => s.striche.map(x => x.id))); this.geschrieben = []; this.schriftOffen = false; this.schriftAb = 0; this.weit = true; this.weitZuletzt = 0; this.gelesen = new Map(); this.geleseneMale = 0;
     /** Die angeschriebene Aufgabe: { text, loesung }. Die Lösung sieht nur der Lehrer. */
@@ -42,15 +42,19 @@ export class Stunde {
 
   async beginne() {
     this.setze('verbindet');
+    // Steht die Frage nach dem Mikrofon noch da? Dann sagt die Leiste das, statt ewig „Verbindet“ zu zeigen.
+    const frage = setTimeout(() => { if (!this.ton) this.setze('erlaubnis'); }, 1200);
     const texte = Promise.race([ladeTexte(this.ziel.fach), new Promise(ok => setTimeout(ok, 5000))]);
     // Die Vorlesestimme muss auf iOS einmal im Antippen geweckt werden.
     try { speechSynthesis.speak(new SpeechSynthesisUtterance('')); } catch { /* gibt es nicht */ }
     ladeKatex().catch(() => {});
-    this.ton = await oeffneTon({
+    try { this.ton = await oeffneTon({
+      ...(this.vorab && { vorab: this.vorab }), beiMikroWeg: (e, getippt) => { if (!this.vorbei) this.h.beiMikroWeg?.(e, getippt); },
       beiTon: (b, laut) => this.hoere(b, laut), beiLaut: l => { if (this.zustand === 'spricht') this.h.beiLaut(Math.min(1, l * 4)); },
       beiStimme: an => { if (an) this.setze('spricht'); else { if (this.zustand === 'spricht') this.setze('hoert'); if (this.takter.ende) this.takter.ende = Date.now(); this.redeEnde(); } },
-    });
+    }); } finally { clearTimeout(frage); }
     if (this.vorbei) return this.ton.zu();
+    this.setze('verbindet');
     this.haltWach();
     this.takt = setInterval(() => this.tick(), 250);
     await texte;             // damit der Lehrer die PDFs aus dem Ordner kennt

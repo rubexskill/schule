@@ -28,7 +28,8 @@ export class Leitung {
     if (this.zu) return;
     const ws = this.ws = new WebSocket(`${ADRESSE}?key=${encodeURIComponent(this.schluessel)}`);
     ws.binaryType = 'arraybuffer';
-    const uhr = setTimeout(() => { if (this.ws === ws && !this.offen) ws.close(); }, 12e3);
+    // Safari meldet das Schließen einer hängenden Verbindung manchmal erst nach Minuten. Deshalb nicht darauf warten.
+    const uhr = setTimeout(() => { if (this.ws !== ws || this.offen) return; ws.onclose = ws.onmessage = null; try { ws.close(); } catch { /* war nie offen */ } this.getrennt(1006, ''); }, 12e3);
     ws.onopen = () => ws.send(JSON.stringify({ setup: { ...this.aufbau, model: `models/${this.modell}`, sessionResumption: this.faden ? { handle: this.faden } : {} } }));
     // Nachrichten der Reihe nach, auch wenn manche als Blob kommen
     let kette = Promise.resolve();

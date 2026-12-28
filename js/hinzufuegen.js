@@ -13,19 +13,28 @@ import { hatSchluessel } from './gemini.js';
 import { neueSeite } from './brett.js';
 
 const MAX = 30e6;
+let wartet = null;
 /** Dateiauswahl öffnen. Muss direkt im Antippen passieren, sonst lässt iOS es nicht zu. */
 export function waehleDateien({ kamera = false, art = 'image/*,application/pdf', mehrere = true, ordner = false } = {}) {
+  // Meldet ein altes iOS das Abbrechen nicht, bleibt die letzte Auswahl nicht hängen
+  wartet?.([]);
   return new Promise(ok => {
     const i = Object.assign(document.createElement('input'), { type: 'file', accept: kamera ? 'image/*' : art, multiple: mehrere && !kamera });
     if (ordner) i.webkitdirectory = true;
     if (kamera) i.setAttribute('capture', 'environment');
     i.style.cssText = 'position:fixed;left:-99px;opacity:0';
     document.body.append(i);
-    const fertig = l => { i.remove(); ok(l); };
+    const fertig = l => { if (wartet === fertig) wartet = null; i.remove(); ok(l); };
+    wartet = fertig;
     i.addEventListener('change', () => fertig([...i.files]));
-    i.addEventListener('cancel', () => fertig([]));
+    i.addEventListener('cancel', () => { fertig([]); if (kamera) ohneFoto(); });
     i.click();
   });
+}
+
+/** Ob die Kamera gesperrt war oder nur abgebrochen wurde, verrät iOS nicht. Deshalb nur ein leiser Hinweis mit Ausweg. */
+function ohneFoto() {
+  meldung('Kein Foto gemacht.', { text: 'Kamera geht nicht?', tu: () => import('./erlaubnis.js').then(m => m.erlaubnisBlatt('Kamera')) }, 5000);
 }
 
 /** Ganzer Ordner (iPad ab iOS 18.4) */
@@ -152,6 +161,7 @@ export function alsSeiten(T) {
       s.forEach((x, n) => T.brett.neueSeite(x, i + n, n === 0));
       if (leer) T.brett.entferneSeite(leer);
       merkeBenutzt(T.f.id, e.id);
+      meldung(s.length > 1 ? `${s.length} Seiten eingefügt` : 'Eingefügt ✓');
     } catch (x) { meldung(x.message); }
   };
   b.el.addEventListener('click', async e => {
@@ -162,6 +172,7 @@ export function alsSeiten(T) {
     const l = await waehleDateien({ kamera: !!z('[data-k]') });
     if (!l.length) return;
     b.zu();
+    meldung('Wird eingefügt …', null, 60e3);
     try {
       const { teile, weg } = await vorbereiten(l);
       if (!teile.length) return meldung(weg[0] ?? 'Nichts ausgewählt.', null, 6000);
