@@ -9,6 +9,8 @@ import { mitPdf, pdfInhalt, pdfSeite, istLeer, alsJpeg } from './bilder.js';
 import { ladeText, sichereText, mitHoehe, ohneHoehe } from './texte.js';
 import { lerneSchrift, seitenText, pruefe } from './pdftext.js';
 import { istThemenblatt } from './themenblatt.js';
+import { findeProben } from './probeseiten.js';
+import { eintraege, letzteArbeit } from './lernen.js';
 import { frage, teil, S, hatSchluessel } from './gemini.js';
 import { protokolliere, arbeite } from './protokoll.js';
 import { mehrzahl } from './hilfe.js';
@@ -120,7 +122,7 @@ async function liesLokal(fach, id) {
     await sichereText(fach, id, T);
     const anfang = [...T.values()].map(ohneHoehe).join(' ').replace(/\s+/g, ' ').trim().slice(0, 700);
     aendere(pfad, 'eintraege', id, { seiten: n, umfang, fassung: FASSUNG, bildSeiten: bilder.length ? bilder : undefined, nurHand: nurHand.length ? nurHand : undefined, ungelesen: bilder.length > 0 || undefined, lesefehler: undefined, inhalt: jetzt.inhalt || anfang });
-    sucheThemenblatt(fach, id, T);
+    sucheThemenblatt(fach, id, T); sucheProben(fach, id, T);
     pannen.delete(id);
     absturzWeg(id);
     zwischenWeg(id).catch(() => {});
@@ -140,6 +142,19 @@ function sucheThemenblatt(fach, id, T, vonGemini = []) {
   const nein = e.keineThemen ?? [], V = [...T].filter(([n, t]) => !nein.includes(n) && (vonGemini.includes(n) || istThemenblatt(`${n === 1 ? `${e.titel ?? ''}\n` : ''}${ohneHoehe(t)}`) > 0)).map(x => x[0]);
   if (V.join() !== (e.themenVerdacht ?? []).join()) aendere(ordnerPfad(fach), 'eintraege', id, { themenVerdacht: V.length ? V : undefined });
 }
+/** Steckt eine Probe- oder Altklausur in dem Blatt? Die App merkt es sich und fragt nach. */
+function sucheProben(fach, id, T) {
+  const e = finde(ordnerPfad(fach), 'eintraege', id);
+  if (!e || !T?.size) return;
+  const schon = (e.proben ?? []).flatMap(p => p.seiten), V = findeProben(new Map([...T].map(([n, t]) => [n, `${n === 1 ? `${e.titel ?? ''}\n` : ''}${ohneHoehe(t)}`]))).filter(p => !(e.keineProbe ?? []).includes(p.seiten[0]) && !p.seiten.some(n => schon.includes(n)));
+  if (JSON.stringify(V) !== JSON.stringify(e.probeVerdacht ?? []) || !e.probeGesucht) aendere(ordnerPfad(fach), 'eintraege', id, { probeVerdacht: V.length ? V : undefined, probeGesucht: PROBE_FASSUNG });
+}
+const PROBE_FASSUNG = 1;
+/** Blätter, die vor Version 12 gelesen wurden: Der Text liegt schon im Gerät, einmal nachsehen kostet nichts. */
+export async function suchProben(fach) {
+  for (const e of eintraege(fach, { seit: letzteArbeit(fach) })) if (e.text && e.probeGesucht !== PROBE_FASSUNG) try { sucheProben(fach, e.id, await ladeText(e)); } catch { /* offline: beim nächsten Mal */ }
+}
+export const suchAlleProben = async () => { for (const f of FAECHER) await suchProben(f.id); };
 /** Alles, was noch nie angesehen wurde, auf dem Gerät lesen. Kostet nichts und darf deshalb jederzeit laufen. */
 export function liesOffene() {
   lokal ??= (async () => {
@@ -218,7 +233,7 @@ async function liesBuendel(fach, ids) {
         unscharf: da.some(s => s.lesbar === false) || e.unscharf || undefined,
         lesefehler: fehlt.length ? `${mehrzahl(fehlt.length, 'Bildseite kam', 'Bildseiten kamen')} nicht zurück.` : undefined, fassung: FASSUNG,
       });
-      sucheThemenblatt(fach, id, T, blatt);
+      sucheThemenblatt(fach, id, T, blatt); sucheProben(fach, id, T);
     }
     return aus.length;
   } catch (x) {

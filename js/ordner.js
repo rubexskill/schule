@@ -2,29 +2,32 @@
 import { $, html, zeige, ICON, PFEIL, mehrzahl } from './hilfe.js';
 import { finde, aendere, entferne, SCHULE, ordnerPfad } from './speicher.js';
 import { fach as holeFach } from './faecher.js';
-import { eintraege, letzteArbeit, setzeLetzteArbeit, rueckeVor } from './lernen.js';
+import { eintraege, letzteArbeit, setzeLetzteArbeit, rueckeVor, kommende } from './lernen.js';
 import { seitenkopf } from './fach.js';
 import { aktionen, gehalten } from './akt.js';
 import { blatt, menue, meldung, formular } from './blatt.js';
 import { kurzesDatum, tag } from './zeit.js';
 import { bildAdresse, loescheDatei, vorschauBild } from './dateien.js';
-import { ARTEN, liesOffene, liesBilder, liesNeu, leseStand, beiLesen, bildSeiten, offeneBilder, liest, BUENDEL } from './lesen.js';
+import { ARTEN, suchProben, liesOffene, liesBilder, liesNeu, leseStand, beiLesen, bildSeiten, offeneBilder, liest, BUENDEL } from './lesen.js';
 import { ladeText } from './texte.js';
 import { hatSchluessel } from './gemini.js';
 import { hinzufuegen, kannOrdner } from './hinzufuegen.js';
 import { geh, liesWeg } from './weg.js';
 import { neueId } from './hilfe.js';
 import { verdacht, setzeThemenblatt } from './themen-ki.js';
+import { frageKarte, seitenForm, probenWeg } from './probe.js';
+import { proben, schalteSeite } from './proben.js';
+import { schreibeSeiten } from './probeseiten.js';
 import { fragThemenblatt, fragSeite } from './themenliste.js';
 
 export const dateien = (p, w) => p === ordnerPfad(w.fach) || p === SCHULE;
-export function betritt(w) { rueckeVor(w.fach); liesOffene(); if (w.eintrag) setTimeout(() => zeigeEintrag(w.fach, w.eintrag), 60); }
+export function betritt(w) { rueckeVor(w.fach); liesOffene().then(() => suchProben(w.fach)); if (w.eintrag) setTimeout(() => zeigeEintrag(w.fach, w.eintrag), 60); }
 
 const standZeile = e => { const s = leseStand(e); return s.text ? html`<small class="lstand ${s.art}">${s.art === 'gut' ? ICON.haken : ''}${s.text}</small>` : ''; };
 beiLesen(() => { const w = liesWeg(), el = $('#seite'); if (w.seite === 'ordner' && $('.ordnerseite', el)) zeichne(el, w); });
 const karte = (f, e) => html`<button class="blattkarte tipp" data-akt="eintragAuf" data-fach="${f}" data-halten="eintrag" data-id="${e.id}">
   <span class="bvorschau" ${e.dateien?.[0] ? html`data-bild="${e.dateien[0]}"` : ''}>${e.art === 'hinweis' ? ICON.welle : ICON.seite}</span>
-  <span class="btext"><b>${e.titel || (e.ungelesen ? 'Neues Blatt' : 'Blatt')}</b><small>${ARTEN[e.art] ?? 'Blatt'} · ${e.datum ? kurzesDatum(e.datum) : ''}</small>${standZeile(e)}${e.themenSeiten?.length ? html`<small class="lstand gut">${ICON.haken}Themenliste${(e.seiten ?? 1) > 1 ? ` auf Seite ${e.themenSeiten.join(', ')}` : ''}</small>` : ''}${e.unscharf ? html`<small class="eilig">etwas unscharf</small>` : ''}</span></button>`;
+  <span class="btext"><b>${e.titel || (e.ungelesen ? 'Neues Blatt' : 'Blatt')}</b><small>${ARTEN[e.art] ?? 'Blatt'} · ${e.datum ? kurzesDatum(e.datum) : ''}</small>${standZeile(e)}${e.themenSeiten?.length ? html`<small class="lstand gut">${ICON.haken}Themenliste${(e.seiten ?? 1) > 1 ? ` auf Seite ${e.themenSeiten.join(', ')}` : ''}</small>` : ''}${e.proben?.length ? html`<small class="lstand gut">${ICON.haken}${e.proben.length === 1 ? e.proben[0].titel || 'Probeklausur' : `${e.proben.length} Probeklausuren`}${(e.seiten ?? 1) > 1 ? `, Seite ${schreibeSeiten(e.proben.flatMap(p => p.seiten))}` : ''}</small>` : ''}${e.unscharf ? html`<small class="eilig">etwas unscharf</small>` : ''}</span></button>`;
 
 let suche = '';
 export function zeichne(el, w) {
@@ -37,6 +40,7 @@ export function zeichne(el, w) {
     <div class="ordnerknoepfe"><button class="knopf blau" data-akt="blattDazu" data-fach="${f.id}" data-kamera="1">${ICON.kamera} Foto</button><button class="knopf zweit" data-akt="blattDazu" data-fach="${f.id}">${ICON.datei} Datei</button>${kannOrdner ? html`<button class="knopf zweit" data-akt="blattDazu" data-fach="${f.id}" data-ordner="1">${ICON.ordner} Ordner</button>` : ''}<button class="knopf zweit" data-akt="aufnahme" data-fach="${f.id}">${ICON.welle} Aufnahme</button></div>
     <button class="karte markerzeile" data-akt="marker" data-fach="${f.id}"><span class="links"><b>${L ? `Letzte Arbeit: ${kurzesDatum(L)}` : 'Wann war die letzte Arbeit?'}</b><small>${L ? 'Alles danach zählt für die nächste.' : 'Dann weiß der Lehrer, welcher Stoff neu ist.'}</small></span>${PFEIL}</button>
     ${frage ? html`<section class="karte bilderkarte"><span class="links"><b>Ist das eure Themenliste?</b><small>„${frage.e.titel || 'Blatt'}“${(frage.e.seiten ?? 1) > 1 ? `, Seite ${frage.seiten.join(' und ')}` : ''}. Dann gelten für die nächste Arbeit genau diese Themen.</small></span><button class="knopf zweit" data-akt="themenblattFrage" data-fach="${f.id}">Ansehen</button></section>` : ''}
+    ${frageKarte(f.id)}
     ${bilder ? html`<section class="karte bilderkarte"><span class="links"><b>${mehrzahl(bilder, 'Bildseite', 'Bildseiten')} noch nicht gelesen</b><small>${hatSchluessel() ? `Fotos, Scans und Handschrift liest Gemini, ${anfragen === 1 ? 'mit einer Anfrage' : `mit etwa ${anfragen} Anfragen`}. Alles andere hat die App schon gelesen.` : 'Dafür brauchst du den Gemini-Schlüssel. Text aus PDFs geht ohne.'}</small></span>${hatSchluessel() ? html`<button class="knopf zweit" data-akt="bilderLesen" data-fach="${f.id}" ${liest() ? 'disabled' : ''}>Lesen</button>` : ''}</section>` : ''}
     ${alle.length > 6 ? html`<input class="eingabe suche" type="search" placeholder="Im Ordner suchen" value="${suche}" aria-label="Im Ordner suchen" autocomplete="off">` : ''}
     ${!alle.length ? html`<section class="karte mitte"><p class="leer"><b>Noch leer</b>Fotografier ein Arbeitsblatt oder einen Hefteintrag. Der Lehrer liest es und kennt danach euren Stoff.</p></section>` : ''}
@@ -102,18 +106,22 @@ export function zeigeEintrag(fach, id) {
           if (pdf) { im.dataset.seite = i; im.style.aspectRatio = '1/1.414'; }
           const k = document.createElement('button');
           k.className = 'tlknopf'; k.dataset.tl = ++seite;
-          box.append(im, k); waechter.observe(im);
+          const pk = document.createElement('button'), z = document.createElement('div');
+          pk.className = 'tlknopf'; pk.dataset.pk = seite; z.className = 'tlzeile'; z.append(k, pk);
+          box.append(im, z); waechter.observe(im);
         }
       } catch (f) { if (box.isConnected) box.append(Object.assign(document.createElement('p'), { className: 'hinweis', textContent: f.message })); }
     }
     marken();
   };
-  const marken = () => { const T = e()?.themenSeiten ?? []; for (const k of b.el.querySelectorAll('.tlknopf')) { const an = T.includes(Number(k.dataset.tl)); k.setAttribute('aria-pressed', an); k.innerHTML = String(html`${an ? ICON.haken : ''}<span>${an ? 'Das ist die Themenliste' : 'Als Themenliste markieren'}</span>`); } };
+  const marken = () => { const T = e()?.themenSeiten ?? []; const P = (e()?.proben ?? []).flatMap(p => p.seiten); for (const k of b.el.querySelectorAll('.tlknopf')) { const pk = !!k.dataset.pk, an = (pk ? P : T).includes(Number(k.dataset.pk ?? k.dataset.tl)); k.setAttribute('aria-pressed', an); k.innerHTML = String(html`${an ? ICON.haken : ''}<span>${pk ? 'Probeklausur' : 'Themenliste'}</span>`); } };
   b.beiNeu = bilder;
   bilder();
   b.el.addEventListener('click', ev => {
     const tl = ev.target.closest('[data-tl]');
     if (tl) { const n = Number(tl.dataset.tl), T = e().themenSeiten ?? []; setzeThemenblatt(fach, id, T.includes(n) ? T.filter(x => x !== n) : [...T, n]); marken(); }
+    const pk = ev.target.closest('[data-pk]');
+    if (pk) { schalteSeite(fach, id, Number(pk.dataset.pk)); marken(); }
     if (ev.target.closest('[data-tafel]')) { b.zu(); geh(`fach=${fach}&tafel=${neueId()}&blatt=${encodeURIComponent(id)}&thema=${encodeURIComponent(e().titel || 'Blatt')}`); }
     if (ev.target.closest('[data-lies]')) (bildSeiten(e()).length ? liesBilder(fach, { ids: [id], hoechstens: Math.ceil(bildSeiten(e()).length / BUENDEL) }) : liesNeu(fach, id)).catch(x => meldung(x.message, null, 7000));
     if (ev.target.closest('[data-text]')) ladeText(e()).then(T => blatt({ titel: 'Erkannter Text', art: 'breit', inhalt: html`${[...T].sort((a, b) => a[0] - b[0]).map(([n, t]) => html`<h3>Seite ${n}</h3><div class="gruppe ltext">${t}</div>`)}` }), x => meldung(x.message));
@@ -129,7 +137,7 @@ function eintragMenue(fach, id, x, y, zu) {
       felder: [{ name: 'titel', text: 'Titel' }, { name: 'datum', text: 'Vom', art: 'date' }, { name: 'art', text: 'Art', art: 'wahl', optionen: Object.entries(ARTEN) }, { name: 'themen', text: 'Themen, mit Komma getrennt' }, { name: 'inhalt', text: 'Inhalt', art: 'lang', zeilen: 6 }],
       speichern: w => { aendere(pfad, 'eintraege', id, { ...w, datum: w.datum || e.datum, themen: w.themen.split(',').map(t => t.trim()).filter(Boolean) }); },
     }); } },
-    ...(e.dateien?.length ? [{ text: e.themenSeiten?.length ? 'Themenliste: andere Seite' : 'Themenliste markieren', tu: () => fragSeite(fach, e) }] : []),
+    ...(e.dateien?.length ? [{ text: e.themenSeiten?.length ? 'Themenliste: andere Seite' : 'Themenliste markieren', tu: () => fragSeite(fach, e) }, { text: e.proben?.length ? 'Weitere Probeklausur markieren' : 'Probeklausur markieren', tu: () => seitenForm(fach, e) }, ...proben(fach).filter(p => p.e.id === id).map(p => ({ text: `${p.titel} öffnen`, tu: () => { zu?.(); geh(probenWeg(fach, p.id, kommende(fach)[0]?.id ?? '')); } }))] : []),
     ...(e.dateien?.length ? [{ text: 'Neu lesen lassen', tu: () => liesNeu(fach, id) }] : []),
     { text: 'Löschen', rot: true, tu: () => {
       zu?.();

@@ -176,6 +176,8 @@ export function erstelleSchrift(brett, ebene) {
   const dazu = (e, ids) => ids.includes(e.id) || ids.includes(e.zu) || ids.includes(e.bezug);
   return {
     zeichne, schreibe, markiere, arbeitsfeld, unten,
+    /** Wie hoch wird dieser Eintrag über die ganze Breite? */
+    hoehe: e => messe({ id: 'mass', v: 2, farbe: 'erklaerung', b: SPALTE, g: groesse(), ...e }).h,
     erledigt() { erledigt(); zeichne(); },
     /** Hier geht es weiter, z. B. weil Ruben auf einer anderen Seite schreibt */
     weiterAuf(id) { fluss = id; },

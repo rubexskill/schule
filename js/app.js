@@ -22,6 +22,7 @@ const SPAETER = {
   vokabeln: () => import('./vokabeln.js'),
   tafel: () => import('./tafel.js'),
   erklaeren: () => import('./erklaeren.js'),
+  probe: () => import('./probe.js'),
 };
 
 addEventListener('error', e => { if (e.error) unerwartet(e); });
@@ -68,7 +69,7 @@ beiAenderung(pfad => {
   if (seite?.dateien?.(pfad, jetzt)) zeichne();
 });
 await wechsle();
-starteSync().then(() => import('./lesen.js')).then(m => m.liesOffene()).catch(() => {});
+starteSync().then(() => import('./lesen.js')).then(m => m.liesOffene().then(() => m.suchAlleProben())).catch(() => {});
 setTimeout(() => import('./auswerten.js').then(m => m.holeNach()).catch(() => {}), 6000);
 navigator.storage?.persist?.().catch(() => {});
 

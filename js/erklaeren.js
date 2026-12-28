@@ -9,6 +9,8 @@ import { ladeErklaerungen, erklaerungZu, beiErklaerungen, kapitel, bestellung, b
 import { ladeKatex, absaetze, passeEin } from './satz.js';
 import { zeigeQuelle } from './quelle.js';
 import { seitenkopf } from './fach.js';
+import { uebungsziele } from './proben.js';
+import { probenWeg } from './probe.js';
 import { aktionen } from './akt.js';
 import { formular, meldung, menue } from './blatt.js';
 import { kurzesDatum } from './zeit.js';
@@ -56,11 +58,12 @@ export function zeichne(el, w) {
   const marke = `${e.pfad}@${e.sha}`;
   if (steht === marke && $('.etext', el)) return;                    // Beim Lesen baut sich nichts neu auf
   steht = marke;
-  const K = kapitel(e.text), alt = veraltet(w.fach, e, t), zahl = String(e.kopf.blaetter ?? '').split(',').filter(x => x.trim()).length;
+  const Z = uebungsziele(w.fach, lage(w).themen, t.titel), K = kapitel(e.text), alt = veraltet(w.fach, e, t), zahl = String(e.kopf.blaetter ?? '').split(',').filter(x => x.trim()).length;
   el.innerHTML = String(html`<div class="fachseite eseite" style="--f:${f.farbe}">${kopf}
     <div class="espalten">${K.length > 2 ? html`<nav class="everz" aria-label="Inhalt">${K.map((k, i) => html`<button data-kap="${i}">${k}</button>`)}</nav>` : ''}
     <div class="ehaupt"><p class="hinweis">Von Claude aus deinem Ordner${zahl ? ` (${zahl === 1 ? '1 Blatt' : `${zahl} Blätter`})` : ''}${e.kopf.stand ? `, Stand ${kurzesDatum(e.kopf.stand.slice(0, 10))}` : ''}. Blaue Seitenzahlen öffnen das Blatt.${alt ? ' Seitdem kam ein neues Blatt dazu, die nächste Fassung nimmt es auf.' : ''}</p>
     <article class="etext" data-thema="${t.id}">${roh(absaetze(e.text.replace(/^#\s+.*\n+/, '')))}</article>
+    ${Z.length ? html`<section class="karte"><span class="titel">Aus deinen Probeklausuren</span><div class="zeilen">${Z.map(a => html`<button class="zeile" data-akt="geh" data-weg="${probenWeg(w.fach, a.von, id, w.art)}"><span class="ztext"><b>${a.titel || `Aufgabe ${a.nr}`}</b><small>${a.klausur}, Aufgabe ${a.nr}</small></span>${ICON.rechts}</button>`)}</div></section>` : ''}
     <div class="eende"></div>
     ${nach ? html`<button class="karte markerzeile" data-akt="geh" data-weg="${erklaerungsWeg(w.fach, id, nach, w.art)}"><span class="links"><small>Nächstes Thema</small><b>${nach.titel}</b></span>${ICON.rechts}</button>` : ''}</div></div>
     <div class="eleiste"><div class="schwebt"><button class="knopf zweit" data-akt="erklLehrer">${ICON.hut} Lehrer fragen</button><button class="knopf blau" data-akt="erklUeben">${ICON.stift} Dazu üben</button></div></div></div>`);

@@ -1,6 +1,6 @@
 // Wege durch die App stehen hinter dem # in der Adresse. Das Dashboard verlinkt genau darauf:
 //   #fach=info   #klausur=<id>   #hausaufgabe=<id>
-// Intern dazu: #fach=info&ordner   #fach=info&arbeit=<klausur-id>   #fach=info&test   #fach=englisch&vokabeln   #fach=info&tafel=<id>   #fach=info&erklaerung=<thema-id>&k=<klausur-id>
+// Intern dazu: #fach=info&ordner   #fach=info&arbeit=<klausur-id>   #fach=info&test   #fach=englisch&vokabeln   #fach=info&tafel=<id>   #fach=info&erklaerung=<thema-id>&k=<klausur-id>   #fach=info&probe=<id>&k=<klausur-id>
 import { fach, fachVon, istVokabelTest } from './faecher.js';
 import { hole, SCHULE } from './speicher.js';
 import { klausur } from './lernen.js';
@@ -21,7 +21,8 @@ export function liesWeg(hash = location.hash) {
   const f = fach(p.get('fach')) ?? fachVon(p.get('fach'));
   if (!f) return start;
   const w = { fach: f.id, tiefe: 2 };
-  if (p.has('tafel')) return { ...w, seite: 'tafel', tafel: p.get('tafel'), session: p.has('session'), thema: p.get('thema') ?? '', klausur: p.get('k') ?? '', modus: p.get('modus') ?? '', blatt: p.get('blatt') ?? '', tiefe: 3 };
+  if (p.has('tafel')) return { ...w, seite: 'tafel', tafel: p.get('tafel'), session: p.has('session'), thema: p.get('thema') ?? '', klausur: p.get('k') ?? '', modus: p.get('modus') ?? '', blatt: p.get('blatt') ?? '', versuch: p.get('versuch') ?? '', aufgabe: p.get('aufgabe') ?? '', tiefe: 3 };
+  if (p.has('probe')) return { ...w, seite: 'probe', probe: p.get('probe'), klausur: p.get('k') ?? '', art: p.has('test') ? 'test' : 'klausur', versuch: p.get('versuch') ?? '', tiefe: 3 };
   if (p.has('ordner')) return { ...w, seite: 'ordner', eintrag: p.get('ordner') };
   if (p.has('erklaerung')) return { ...w, seite: 'erklaeren', thema: p.get('erklaerung'), klausur: p.get('k') ?? '', art: p.has('test') ? 'test' : 'klausur', tiefe: 3 };
   if (p.has('arbeit') || p.has('test')) return { ...w, seite: 'vorbereiten', art: p.has('test') ? 'test' : 'klausur', klausur: p.get('arbeit') || p.get('test') || '' };

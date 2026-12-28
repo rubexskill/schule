@@ -10,12 +10,23 @@ import { quelleAmBrett } from './quelle.js';
 import { merke, erledigt } from './weiter.js';
 import { ladeErklaerungen, erklaerungZu } from './erklaerungen.js';
 import { themenMitStand } from './vorbereitung.js';
+import { aufgaben, uebungsziele, alsText, versuch } from './proben.js';
+import { richteProbeEin } from './probelauf.js';
 
 const TEXTE = { verbindet: 'Verbindet …', hoert: 'Hört zu', denkt: 'Denkt nach', spricht: 'Spricht' };
 
+/** Aufgaben aus Probeklausuren, auf die der Lehrer hinarbeitet. Punkte und Ergebnisse gehen nicht mit. */
+function zielAufgaben(w, ziel) {
+  const themen = themenMitStand(ziel.fach, ziel.klausur);
+  if (w.versuch) { const v = versuch(ziel.fach, w.versuch); return v?.aufgaben.map(a => { const e = v.ergebnis?.aufgaben.find(x => x.nr === a.nr); return `Aufgabe ${a.nr}: ${a.frage}\nLösung: ${a.loesung || '(keine)'}${e?.fehler ? `\nDas war falsch oder fehlte: ${e.fehler}` : e ? '\nDas war richtig.' : ''}`; }).join('\n\n'); }
+  if (w.aufgabe) { const i = w.aufgabe.lastIndexOf(':'), a = aufgaben(ziel.fach, w.aufgabe.slice(0, i), themen).find(a => a.nr === w.aufgabe.slice(i + 1)); return a && alsText([a]); }
+  if (!['ueben', 'quiz', 'erklaeren'].includes(ziel.modus) || !ziel.klausur) return '';
+  return alsText(uebungsziele(ziel.fach, themen, ziel.modus === 'quiz' && !themen.some(t => t.titel === ziel.thema) ? '' : ziel.thema));
+}
+
 export function richteEin(T, el) {
   const { brett } = T, leiste = $('.lehrerleiste', el), schrift = T.schrift = erstelleSchrift(brett, brett.lehrerebene), quelle = T.quelle = quelleAmBrett(T, el, () => T.leisteZu?.());
-  let stunde = null, klein = false;
+  let stunde = null, klein = false, lauf = null;
   const mathe = () => brett.seiten.some(s => s.lehrer?.some(e => e.latex || /[$]/.test(e.text ?? '')));
   const zeichne = () => { schrift.zeichne(); };
   zeichne();
@@ -31,6 +42,7 @@ export function richteEin(T, el) {
   T.mehrPunkte = [{ icon: ICON.auge, text: () => (schrift.sichtbar ? 'Lehrer-Schrift ausblenden' : 'Lehrer-Schrift zeigen'), tu: () => schrift.zeige(!schrift.sichtbar) }];
 
   function zeichneLeiste() {
+    if (lauf) return;
     if (!stunde) {
       const zeigRest = hatSchluessel() && !geraet.hole('ohneLive'), { rest } = liveHeute();
       return zeige(leiste, html`<button class="schwebt lehrerknopf" data-l="start" aria-label="${zeigRest ? `Lehrer starten, heute noch ${rest} live` : 'Lehrer starten'}">${ICON.hut}<span>Lehrer${zeigRest ? html`<small>noch ${rest} live</small>` : ''}</span>${zeigRest ? html`<b class="lrest ${rest < 4 ? 'knapp' : ''}">${rest}</b>` : ''}</button>`);
@@ -58,6 +70,8 @@ export function richteEin(T, el) {
     const w = T.w, ziel = { fach: T.f.id, thema: w.thema && !w.hausaufgabe ? w.thema : '', klausur: T.klausur || '', hausaufgabe: T.hausaufgabe || '', modus: w.modus || (T.hausaufgabe ? 'hausaufgabe' : w.thema ? 'erklaeren' : 'frei') };
     // Die Erklärung von Claude kennt er schon: Der Lehrer knüpft daran an und fängt nicht von vorn an
     if (ziel.thema && !w.hausaufgabe) ziel.erklaerung = erklaerungZu(ziel.fach, themenMitStand(ziel.fach, ziel.klausur).find(t => t.titel === ziel.thema) ?? ziel.thema)?.text;
+    ziel.aufgaben = zielAufgaben(w, ziel);
+    if (w.versuch) ziel.thema = '';
     const s = stunde = new Stunde({ brett, schrift, ziel, quelle, h: {
       beiZustand: zeichneLeiste, beiLaut: pegel, melde: t => meldung(t, null, 6500),
       beiEnde: f => {
@@ -80,11 +94,12 @@ export function richteEin(T, el) {
     ({ start: starte, orb: () => stunde?.tippe(), stumm: () => stunde?.stumm(!stunde.ton?.stumm), ende: () => stunde?.beende() })[b.dataset.l]?.();
   });
   let weg = 0;
-  const sicht = () => { if (document.hidden) { stunde?.sichere(); if (stunde && T.f) merke('stunde', { weg: `fach=${T.f.id}&tafel=${T.w.tafel || T.id || ''}&k=${encodeURIComponent(T.klausur || '')}&thema=${encodeURIComponent(T.w.thema ?? '')}&modus=${T.w.modus ?? ''}` }); weg = setTimeout(() => stunde?.beende(), 90e3); } else { clearTimeout(weg); erledigt('stunde'); stunde?.haltWach(); } };
+  const sicht = () => { if (document.hidden) { stunde?.sichere(); if (stunde && T.f) merke('stunde', { weg: `fach=${T.f.id}&tafel=${T.w.tafel || T.id || ''}&k=${encodeURIComponent(T.klausur || '')}&thema=${encodeURIComponent(T.w.thema ?? '')}&modus=${T.w.modus ?? ''}${T.w.versuch ? `&versuch=${T.w.versuch}` : ''}${T.w.aufgabe ? `&aufgabe=${encodeURIComponent(T.w.aufgabe)}` : ''}` }); weg = setTimeout(() => stunde?.beende(), 90e3); } else { clearTimeout(weg); erledigt('stunde'); stunde?.haltWach(); } };
   document.addEventListener('visibilitychange', sicht);
   const ab = beiAenderung(pfad => { if (pfad === ANSICHT && !stunde) zeichneLeiste(); });
-  T.schliesse = () => { T.geht = true; quelle.zu(); ab(); document.removeEventListener('visibilitychange', sicht); stunde?.beende(); };
+  T.schliesse = () => { T.geht = true; lauf?.zu(); quelle.zu(); ab(); document.removeEventListener('visibilitychange', sicht); stunde?.beende(); };
   Object.defineProperty(T, 'stunde', { get: () => stunde });
+  if (T.w.versuch) lauf = richteProbeEin(T, el, leiste);
   zeichneLeiste();
   if (T.w.session) { history.replaceState(null, '', location.hash.replace(/&session(=[^&]*)?/, '')); starte(); }
 }

@@ -84,7 +84,7 @@ export async function oeffne(w, vorher) {
   const warLeer = T.leer;
   holeTafel(pfad).then(d => { if (T?.pfad === pfad && warLeer && T.leer && d.seiten.length) auf(); });
   const mehr = await import('./lehrer.js').catch(e => (console.error(e), null));
-  if (T?.pfad === pfad) { T.leisteZu = () => leiste(false); mehr?.richteEin(T, el); }
+  if (T?.pfad === pfad) { T.leisteZu = () => leiste(false); T.sichere = sichere; mehr?.richteEin(T, el); }
 }
 let nr = 0;
 

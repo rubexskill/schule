@@ -24,15 +24,16 @@ export async function weiter(abstuerze) {
       if (Date.now() - d.zeit < 45 * 60e3) { const { geh } = await import('./weg.js'); meldung('Deine Stunde lief noch.', { text: 'Weitermachen', tu: () => geh(`${d.weg}&session`) }, 15000); }
       continue;
     }
-    const [art, fach] = id.split(':'), wofuer = { bilder: 'Bildseiten lesen', themen: 'Themenliste' }[art];
+    const [art, fach] = id.split(':'), wofuer = { bilder: 'Bildseiten lesen', themen: 'Themenliste', probe: 'Probeklausur vorbereiten', korrektur: 'Probeklausur korrigieren' }[art];
     // Ging gerade eine Anfrage raus, als die App zuging? Dann darf sie genau einmal neu gestellt werden.
     const neu = (d.neu ?? 0) + (/^Anfrage/.test(text(wofuer)) ? 1 : 0), starts = (d.starts ?? 0) + 1;
     if (!navigator.onLine && wofuer) continue;                                   // offline: beim nächsten Öffnen
-    if (neu > 1 || starts > 4 || Date.now() - d.zeit > 7 * 864e5) { erledigt(id); if (wofuer) meldung(`${art === 'themen' ? 'Die Themenliste' : 'Das Lesen der Bilder'} wurde zweimal unterbrochen. Starte es noch einmal, wenn du die App kurz offen lassen kannst.`, null, 8000); continue; }
+    if (neu > 1 || starts > 4 || Date.now() - d.zeit > 7 * 864e5) { erledigt(id); if (wofuer) meldung(`${{ themen: 'Die Themenliste', probe: 'Das Vorbereiten der Probeklausur', korrektur: 'Die Korrektur' }[art] ?? 'Das Lesen der Bilder'} wurde zweimal unterbrochen. Starte es noch einmal, wenn du die App kurz offen lassen kannst.`, null, 8000); continue; }
     merke(id, { neu, starts, zeit: d.zeit });
     try {
       if (art === 'neu') await L.nachDemHinzufuegen(fach, d.ids);
       if (art === 'bilder') { await L.liesOffene(); const offen = L.offeneBilder(fach); if (offen) { meldung(`${SATZ} (noch ${offen} ${offen === 1 ? 'Bildseite' : 'Bildseiten'})`, null, 5000); await L.liesBilder(fach, { ids: d.ids, hoechstens: d.hoechstens }); } else erledigt(id); }
+      if (art === 'probe' || art === 'korrektur') { meldung(`${SATZ} (${art === 'probe' ? 'Probeklausur' : 'Korrektur'})`, null, 5000); const P = await import('./probe.js'); await (art === 'probe' ? P.laufVorbereiten(d.fach, d.id, d.k) : P.laufKorrektur(d.fach, d.id)); }
       if (art === 'themen') { meldung(`${SATZ} (Themenliste)`, null, 5000); await (await import('./themenlauf.js')).setzeFort(d); }
     } catch (e) { erledigt(id); meldung(e.message, null, 8000); }
   }

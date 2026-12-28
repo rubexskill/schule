@@ -51,13 +51,15 @@ export function merkeGelesen(fach, id, titel) {
   if (t && !t.gelesen) speichere(ordnerPfad(fach), 'vorbereitungen', { ...v, themen: v.themen.map(x => (x === t ? { ...t, gelesen: new Date().toISOString() } : x)) });
 }
 /** Aus Themen und Stand Aufgaben für den Lern-Pool. Uhrzeiten verteilt das Dashboard. */
-export function lernplan(themen, { test = false } = {}) {
+export function lernplan(themen, { test = false, proben = [] } = {}) {
   const m = test ? .5 : 1, r = n => Math.max(10, Math.round(n * m / 5) * 5), aus = [], offen = [...themen].sort((a, b) => (a.stand ?? -1) - (b.stand ?? -1));
   for (const t of offen) {
     if (t.stand == null || t.stand < 40) aus.push({ titel: `${t.titel}: verstehen`, minuten: r(30), thema: t.titel });
     if (t.stand == null || t.stand < 75) aus.push({ titel: `${t.titel}: Aufgaben üben`, minuten: r(40), thema: t.titel });
   }
   if (themen.length) aus.push({ titel: 'Wiederholung: alles abfragen', minuten: r(30), wiederholung: true });
+  // Ganz zum Schluss die Probeklausuren, angepasst an den aktuellen Stoff
+  for (const p of proben) aus.push({ titel: `Probeklausur schreiben: ${p.titel}`, minuten: p.minuten, wiederholung: true });
   return aus;
 }
 /** Bewertung einer Stunde eintragen. Der Lernstand der Klausur ist der Schnitt; noch nicht geübte Themen zählen mit dem bisherigen Stand. */

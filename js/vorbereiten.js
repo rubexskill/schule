@@ -1,6 +1,6 @@
 // Arbeit oder Test vorbereiten: Themen festlegen, dann pro Thema erklären → üben → abfragen. Dazu der Lernplan fürs Dashboard.
 import { $, html, zeige, ICON, PFEIL, mehrzahl, neueId } from './hilfe.js';
-import { hole, finde, aendere, SCHULE, PLAN, POOL, AUFTRAEGE, ordnerPfad } from './speicher.js';
+import { hole, aendere, SCHULE, PLAN, POOL, AUFTRAEGE, ordnerPfad, probenPfad } from './speicher.js';
 import { ladeErklaerungen, erklaerungZu, beiErklaerungen, bestellung, bestelle, storniere } from './erklaerungen.js';
 import { erklaerungsWeg } from './erklaeren.js';
 import { fach as holeFach, istVokabelTest } from './faecher.js';
@@ -17,11 +17,13 @@ import { blatt, menue, meldung } from './blatt.js';
 import { klausurForm } from './formulare.js';
 import { kurzesDatum, kurzZeit, tageBis } from './zeit.js';
 import { geh, liesWeg } from './weg.js';
-import { liesOffene, offeneBilder, beiLesen, leseStand, liest } from './lesen.js';
+import { frageKarte, probenKarte, probenWeg } from './probe.js';
+import { proben, zeitFuer, aufgaben } from './proben.js';
+import { suchProben, liesOffene, offeneBilder, beiLesen, leseStand, liest } from './lesen.js';
 import { ladeText, textDa } from './texte.js';
 
-export const dateien = (p, w) => [SCHULE, PLAN, POOL, AUFTRAEGE, ordnerPfad(w.fach)].includes(p);
-export const betritt = w => { versucht.clear(); rueckeVor(w.fach); liesOffene(); ladeErklaerungen(w.fach); };
+export const dateien = (p, w) => [SCHULE, PLAN, POOL, AUFTRAEGE, probenPfad(w.fach), ordnerPfad(w.fach)].includes(p);
+export const betritt = w => { versucht.clear(); rueckeVor(w.fach); liesOffene().then(() => suchProben(w.fach)); ladeErklaerungen(w.fach); };
 /** Der Text des Themenblatts wird gebraucht, um die gespeicherte Liste damit zu vergleichen. Der Ordner kann auch erst nach dem Öffnen der Seite ankommen. */
 const versucht = new Set();
 function ladeThemenblatt(fach) {
@@ -39,6 +41,7 @@ const lage = () => { const w = liesWeg(), id = kennung(w), k = klausur(id); retu
 const neu = () => { const el = $('#seite'), w = liesWeg(); if (w.seite === 'vorbereiten' && $('.vorseite', el)) zeichne(el, w); };
 beiThemen(neu);
 beiErklaerungen(neu);
+addEventListener('proben', neu);
 beiLesen(() => { const { fach, id } = lage(); if (fach && themenStand(fach, id)) neu(); });
 
 /** Karte über den Themen: Erklärungen bestellen oder sehen, wie viele da sind. Sind alle da, verschwindet sie. */
@@ -50,6 +53,8 @@ function erklaerKarte(fach, id, themen) {
 }
 export function zeichne(el, w) {
   const f = holeFach(w.fach), { id, k, test, themen } = lage(), sucht = themenStand(f.id, id), wartet = !sucht && entwurf(f.id, id), name = test ? 'Test' : 'Arbeit';
+  // Zum Schluss: Sitzt jedes Thema halbwegs, sind die Probeklausuren dran
+  const ziel = themen.length && themen.every(t => t.stand >= 70) ? proben(f.id).find(p => p.fertig) ?? proben(f.id)[0] : null;
   const andere = kommende(f.id).filter(x => (x.art === 'test') === test && !istVokabelTest(x) && x.id !== id), stand = k ? lernstand(k) : themen.length ? Math.round(themen.reduce((n, t) => n + (t.stand ?? 0), 0) / themen.length) : 0;
   const weiter = themen.length ? themen.reduce((a, t) => ((t.stand ?? -1) < (a.stand ?? -1) ? t : a)) : null, B = neueBlaetter(f.id), hinweise = B.filter(e => e.art === 'hinweis');
   const kopf = html`<section class="karte vkopf"><div class="vzeile"><span class="links"><b>${k ? `${artName(k)} ${inTagen(k.datum).replace('T.', 'Tagen')}` : `${name} ohne Termin`}</b><small>${k ? `${wochentag(k.datum)} ${kurzesDatum(k.datum)}${k.zeit ? `, ${kurzZeit(k.zeit)}` : ''}` : 'Mit Termin zählt der Countdown und das Dashboard plant mit.'}</small></span>
@@ -64,10 +69,11 @@ export function zeichne(el, w) {
   const ordner = wahl('themenOrdner', ICON.ordner, 'Aus dem Ordner', sucht ? (liest() && /Blätter werden/.test(sucht) && B.map(leseStand).find(s => s.art === 'laeuft' && /Seite/.test(s.text))?.text) || sucht : B.length ? `${mehrzahl(B.length, 'Blatt', 'Blätter')}${letzteArbeit(f.id) ? ' seit der letzten Arbeit' : ''}` : 'Seit der letzten Arbeit ist noch nichts drin'), selbst = wahl('themenSelbst', ICON.mikro, 'Themen selbst nennen', 'Tippen oder sprechen');
   zeige(el, html`<div class="fachseite vorseite" style="--f:${f.farbe}">${seitenkopf(`${name} vorbereiten`, f.name)}${kopf}
     ${abgleich}${!themen.length ? html`<h2 class="ab">Was kommt dran?</h2><div class="grosse zwei">${test ? [selbst, ordner] : [ordner, selbst]}</div>` : html`
-      <button class="knopf blau los" data-akt="lerne" data-thema="${weiter.titel}" data-modus="${naechster(weiter)}">${ICON.hut}<span class="eine">${SCHRITT[naechster(weiter)]}: ${weiter.titel}</span></button>
-      ${erklaerKarte(f.id, id, themen)}
+      ${ziel ? html`<button class="knopf blau los" data-akt="geh" data-weg="${probenWeg(f.id, ziel.id, id, w.art)}">${ICON.stift}<span class="eine">Probeklausur schreiben</span></button>` : html`<button class="knopf blau los" data-akt="lerne" data-thema="${weiter.titel}" data-modus="${naechster(weiter)}">${ICON.hut}<span class="eine">${SCHRITT[naechster(weiter)]}: ${weiter.titel}</span></button>`}
+      ${erklaerKarte(f.id, id, themen)}${frageKarte(f.id)}
       <section class="karte"><div class="kopfzeile"><span class="titel">Themen</span><button class="neben gross" data-akt="themenAendern">Ändern</button></div>
         <div class="zeilen">${themen.map((t, i) => html`${t.bereich && t.bereich !== themen[i - 1]?.bereich ? html`<h3 class="bereich">${t.bereich}</h3>` : ''}<div class="zeile vthema"><button class="ztext" data-akt="themaMenue" data-thema="${t.titel}"><b>${t.titel}</b><span class="balken"><i style="width:${t.stand ?? 0}%"></i></span><small>${t.stand == null ? 'noch nicht angefangen' : `${t.stand} %`}</small></button><button class="knopf zweit" data-akt="lerne" data-thema="${t.titel}" data-modus="${naechster(t)}">${SCHRITT[naechster(t)]}</button>${quellenKnoepfe(f.id, t.quellen, html`data-akt="themaQuelle" data-thema="${t.titel}"`, erklaerungZu(f.id, t) ? html`<button class="quellknopf erkl" data-akt="erklaerungAuf" data-thema="${t.titel}">${ICON.heft}<span class="eine">Erklärung</span></button>` : '')}</div>`)}</div></section>
+      ${probenKarte(f.id, id, w.art)}
       <div class="vknoepfe"><button class="knopf zweit" data-akt="stunde" data-thema="" data-modus="quiz">${ICON.blitz} Alles abfragen</button><button class="knopf zweit" data-akt="lernplanZeigen">${ICON.karten} Lernplan ans Dashboard</button></div>`}
     ${hinweise.length ? html`<section class="karte"><span class="titel">Hinweise zur Arbeit</span><div class="zeilen">${hinweise.slice(0, 4).map(e => html`<button class="zeile" data-akt="geh" data-weg="fach=${f.id}&ordner=${e.id}"><span class="ztext"><b class="eine">${e.titel}</b><small>${kurzesDatum(e.datum)}</small></span>${PFEIL}</button>`)}</div></section>` : ''}
   </div>`);
@@ -135,7 +141,7 @@ aktionen.themaMenue = el => {
   ]);
 };
 aktionen.lernplanZeigen = () => {
-  const { k, fach, test, themen } = lage(), P = lernplan(themen, { test: test || k?.art === 'test' }), an = new Set(P.keys()), tage = k ? tageBis(k.datum) : null;
+  const { k, fach, test, themen } = lage(), P = lernplan(themen, { test: test || k?.art === 'test', proben: proben(fach).map(p => ({ titel: p.titel, minuten: p.fertig ? zeitFuer(p.fertig, aufgaben(fach, p.id, themen).filter(a => a.gilt)) : 90 })) }), an = new Set(P.keys()), tage = k ? tageBis(k.datum) : null;
   const summe = () => [...an].reduce((n, i) => n + P[i].minuten, 0);
   const text = () => `${mehrzahl(an.size, 'Aufgabe', 'Aufgaben')}, zusammen ${Math.floor(summe() / 60) ? `${Math.floor(summe() / 60)} Std ` : ''}${summe() % 60 ? `${summe() % 60} Min` : ''}`;
   const b = blatt({ titel: 'Lernplan', abbruch: true, rechts: html`<button class="fertigknopf" data-ok>In den Pool</button>`,
@@ -144,7 +150,7 @@ aktionen.lernplanZeigen = () => {
   b.el.addEventListener('click', e => {
     const h = e.target.closest('[data-an]'), m = e.target.closest('[data-min]');
     if (h) { const i = Number(h.dataset.an); if (an.has(i)) an.delete(i); else an.add(i); h.setAttribute('aria-pressed', an.has(i)); }
-    if (m) { const a = P[m.dataset.min], S = [10, 15, 20, 30, 45, 60, 90]; a.minuten = S.find(x => x > a.minuten) ?? 10; m.textContent = `${a.minuten} Min`; }
+    if (m) { const a = P[m.dataset.min], S = [10, 15, 20, 30, 45, 60, 90, 120]; a.minuten = S.find(x => x > a.minuten) ?? 10; m.textContent = `${a.minuten} Min`; }
     if (h || m) $('[data-summe]', b.el).textContent = text();
     if (e.target.closest('[data-ok]')) {
       const neu = inDenPool(k?.fach ?? holeFach(fach).name, P.filter((_, i) => an.has(i)), k?.id);
