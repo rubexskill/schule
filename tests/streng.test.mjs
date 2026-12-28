@@ -86,6 +86,7 @@ test('Gemini antwortet nie: „Verbindung testen“ und das Vokabelfoto haben ei
   await s.waitForTimeout(500);
   assert.equal(k.anfragen.length, 1, 'keine zweite Anfrage');
   await s.click('#fuss button'); await s.click('[data-gtest]'); await s.waitForSelector('text=Teste …');
+  await bis(() => s.evaluate(() => window.fristen.at(-1) === 20e3), 'Zeitlimit für den Test');
   await s.evaluate(() => window.abgelaufen());
   await bis(async () => /Keine Verbindung zu Google/.test(await s.textContent('[data-gtest]')), 'Ergebnis des Tests');
   await s.context().close();

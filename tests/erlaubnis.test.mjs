@@ -118,13 +118,28 @@ test('Während der Frage abbrechen: Mikrofon geht danach nicht heimlich an', asy
 test('Themen sprechen: abgelehnt, noch einmal fragen, dann klappt es; stumme Erkennung endet von selbst', async () => {
   const s = await seite(b, S.url, { ...GERAETE['iPad 11 quer'], app: true, dokumente: dokumente(), hash: '#klausur=k-1', vorher: zusammen(mitSprache) });
   await s.click('[data-akt=themenAendern]');
+  assert.equal(await s.evaluate(() => document.activeElement.matches('input,textarea')), false, 'Tastatur geht nicht von selbst auf');
+  await s.focus('[data-neu]');
   await s.click('[data-mikro]');
+  assert.equal(await s.evaluate(() => document.activeElement.matches('input,textarea')), false, 'Tastatur zu beim Sprechen');
   await s.waitForSelector('[data-nochmal]');
   await bild(s, 'themen');
   await s.evaluate(() => { window.redet = 'ja'; });
   await s.click('[data-nochmal]');
   await bis(() => s.evaluate(() => [...document.querySelectorAll('.blatt input, .blatt')].some(x => /Beispielthema Neu/.test(x.value ?? x.textContent))), 'Thema steht in der Liste');
   assert.equal(await s.evaluate(() => window.starts), 2);
+  await fertig(s);
+});
+
+test('Spracherkennung meldet sich nie: nach 20 Sekunden ist Schluss, mit Ausweg', async () => {
+  const s = await seite(b, S.url, { ...GERAETE['iPhone 15'], app: true, dokumente: dokumente(), hash: '#klausur=k-1', zeit: '2027-03-10T15:00:00+01:00', vorher: zusammen(mitSprache) });
+  await s.evaluate(() => { window.redet = 'schweigt'; });
+  await s.click('[data-akt=themenAendern]');
+  await s.click('[data-mikro]');
+  await s.waitForSelector('text=Ich höre');
+  await s.clock.runFor(21e3);
+  await s.waitForSelector('#meldung >> text=Nochmal');
+  assert.equal(await s.locator('[data-mikro].rot').count(), 0);
   await fertig(s);
 });
 

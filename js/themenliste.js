@@ -57,7 +57,8 @@ export function themenBlatt({ fach, start = [], vielleicht = [], blatt: vorlage 
   }
   const nimm = t => { for (const x of t) if (!L.some(y => y.titel.toLowerCase() === x.toLowerCase())) { L.push({ titel: x }); anders = true; } neu(); };
   const ausFeld = () => { const e = $('[data-neu]', b.el), t = zerlege(e.value); e.value = ''; if (t.length) nimm(t); return t.length; };
-  if (!L.length) $('[data-neu]', b.el).focus({ preventScroll: true });
+  // Mit Mikrofon geht die Tastatur nicht von selbst auf, sonst schiebt sie sich beim Sprechen dazwischen
+  if (!L.length && !kannSprache()) $('[data-neu]', b.el).focus({ preventScroll: true });
   b.el.addEventListener('input', e => { if (e.target.dataset.i) { L[e.target.dataset.i].titel = e.target.value; anders = true; wachse(); } });
   b.el.addEventListener('keydown', e => { if (e.key !== 'Enter' || !e.target.matches('textarea,input')) return; e.preventDefault(); if (e.target.matches('[data-neu]') && ausFeld()) $('[data-neu]', b.el).focus({ preventScroll: true }); else e.target.blur(); });
   b.el.addEventListener('click', e => {
@@ -84,6 +85,7 @@ export function themenBlatt({ fach, start = [], vielleicht = [], blatt: vorlage 
     if (stopp) return stopp();
     if (sortiert) return;
     if (!kannSprache()) { $('[data-neu]', b.el).focus(); return meldung('Benutz hier das Mikrofon auf der Tastatur.'); }
+    if (b.el.contains(document.activeElement)) document.activeElement.blur();        // Tastatur zu, solange gesprochen wird
     const zeig = t => { const h = $('[data-hoert]', b.el); if (h) { h.hidden = !t; h.textContent = t; } };
     $('[data-mikro]', b.el).classList.add('rot');
     zeig('Ich höre … Nenn die Themen, dann tipp noch einmal aufs Mikrofon.');
