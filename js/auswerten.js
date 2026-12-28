@@ -29,8 +29,8 @@ export async function werteAus(satz, { nebenbei = false } = {}) {
     return;
   }
   await sitzungen.weg(satz.id).catch(() => {});
-  if (zu) return;
-  if (!b) return meldung('Deine Stunde ist ausgewertet', { text: 'Ansehen', tu: () => oeffne(fertig, satz.ziel) }, 12000);
+  // Fenster vorher zugemacht? Die Auswertung ist trotzdem da und darf nicht verloren gehen.
+  if (!b || zu) return meldung('Deine Stunde ist ausgewertet', { text: 'Ansehen', tu: () => oeffne(fertig, satz.ziel) }, 12000);
   b.neu();
   binde(b, fertig, satz.ziel);
 }

@@ -72,8 +72,8 @@ aktionen.einstellungen = () => {
     if (e.target.closest('[data-protokoll]')) return zeigeProtokoll();
     if (e.target.closest('[data-auswerten]')) { b.zu(); return void import('./auswerten.js').then(m => m.holeNach({ jetzt: true })); }
     if (e.target.closest('[data-jetzt]')) gleicheAlles();
-    if (e.target.closest('[data-raus]')) { geraet.setze('token', null); geraet.setze('ohneDashboard', true); gleicheAlles(); b.neu(); meldung('Schlüssel entfernt. Deine Daten bleiben auf dem Gerät.'); }
-    if (e.target.closest('[data-graus]')) { geraet.setze('gemini', null); b.neu(); meldung('Gemini-Schlüssel entfernt'); }
+    if (e.target.closest('[data-raus]')) { const alt = geraet.hole('token'); geraet.setze('token', null); geraet.setze('ohneDashboard', true); gleicheAlles(); b.neu(); meldung('Schlüssel entfernt. Deine Daten bleiben auf dem Gerät.', { text: 'Rückgängig', tu: () => { if (alt) geraet.setze('token', alt); geraet.setze('ohneDashboard', null); gleicheAlles(); if (b.el.isConnected) b.neu(); } }, 8000); }
+    if (e.target.closest('[data-graus]')) { const alt = geraet.hole('gemini'); geraet.setze('gemini', null); b.neu(); meldung('Gemini-Schlüssel entfernt', { text: 'Rückgängig', tu: () => { geraet.setze('gemini', alt); if (b.el.isConnected) b.neu(); } }, 8000); }
     if (e.target.closest('[data-gtest]')) {
       if (testet) return;
       testet = true;

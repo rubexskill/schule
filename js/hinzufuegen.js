@@ -109,8 +109,11 @@ export async function hinzufuegen({ fach = '', kamera = false, foto = false, ord
   const nimm = async dateien => {
     if (!dateien.length) return;
     laedt = ' '; fehler = ''; b.neu();
-    const x = await vorbereiten(dateien, (i, n) => { if (n > 3) { laedt = `${i} von ${n}`; b.neu(); } });
-    teile.push(...x.teile); weg = x.weg; laedt = ''; b.neu();
+    try {
+      const x = await vorbereiten(dateien, (i, n) => { if (n > 3) { laedt = `${i} von ${n}`; b.neu(); } });
+      teile.push(...x.teile); weg = x.weg;
+    } catch (x) { fehler = x.message; }
+    laedt = ''; b.neu();
   };
   b.el.addEventListener('change', e => { if (e.target.name === 'datum') datum = e.target.value || tag(); });
   b.el.addEventListener('click', async e => {

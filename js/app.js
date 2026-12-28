@@ -28,7 +28,7 @@ const SPAETER = {
 addEventListener('error', e => { if (e.error) unerwartet(e); });
 addEventListener('unhandledrejection', unerwartet);
 addEventListener('aktfehler', e => { unerwartet({ error: e.detail }); meldung(neuDa ? 'Die App ist inzwischen neuer.' : 'Das ging gerade nicht. Versuch es noch einmal.', neuDa ? { text: 'Neu laden', tu: () => location.reload() } : null, 5000); });
-let jetzt = null, seite = null, nr = 0, neuDa = false;
+let geht = null, jetzt = null, seite = null, nr = 0, neuDa = false;
 const el = $('#seite'), app = $('#app');
 const zeichne = () => { try { seite?.zeichne?.(el, jetzt); } catch (e) { console.error('Seite', jetzt, e); unerwartet(e); } };
 
@@ -39,7 +39,10 @@ async function wechsle() {
   try { modul ??= SEITEN[w.seite] = await SPAETER[w.seite](); }
   catch (e) { console.error(e); return neuDa ? location.reload() : meldung('Dieser Teil ließ sich nicht laden. Bist du offline?', { text: 'Nochmal', tu: wechsle }); }
   if (n !== nr) return;
-  if (seite?.weg && seite !== modul) await seite.weg();
+  // Schnell hin und her getippt: Erst wenn das Whiteboard ganz zu ist, kommt die nächste Seite, und nur die zuletzt gewählte
+  if (seite?.weg && seite !== modul) { const s = seite; seite = null; geht = Promise.resolve(s.weg()).catch(e => console.warn(e)); }
+  await geht;
+  if (n !== nr) return;
   // Seit dem Start kam eine neue Version: beim Seitenwechsel neu laden, statt alte und neue Teile zu mischen
   if (neuDa && vorher && !istOffen() && !geraet.hole('arbeit')) return location.reload();
   jetzt = w; seite = modul;
@@ -63,7 +66,18 @@ beiZustand(zeichneFuss);
 aktionen.zurueck = zurueck;
 aktionen.geh = e => geh(e.dataset.weg);
 
-await lade();
+try { await lade(); } catch (e) {
+  unerwartet({ error: e });
+  zeige(el, html`<div class="leer startfehler"><b>Der Speicher auf diesem Gerät antwortet nicht.</b><p>Deine Daten sind noch da. Lade die App neu. Hilft das nicht, schließ sie ganz und öffne sie wieder.</p><button class="knopf blau">Neu laden</button></div>`);
+  $('.startfehler button').onclick = () => location.reload();
+  throw e;
+}
+let gewarnt = 0;
+addEventListener('speicherfehler', e => {
+  if (Date.now() - gewarnt < 60e3) return;
+  gewarnt = Date.now();
+  meldung(e.detail?.name === 'QuotaExceededError' ? 'Der Speicher auf dem Gerät ist voll. Neues wird gerade nicht gesichert.' : 'Das ließ sich nicht im Gerät sichern. Schließ die App und öffne sie neu.', null, 9000);
+});
 const abstuerze = abgebrochen();
 if (abstuerze.some(([k]) => k.startsWith('lesen:'))) (await import('./lesen.js')).nachAbsturz(abstuerze);
 if (abstuerze.length || geraet.hole('auftraege')) setTimeout(() => import('./weiter.js').then(m => m.weiter(abstuerze)).catch(e => console.warn(e)), 700);

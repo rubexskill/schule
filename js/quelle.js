@@ -64,7 +64,7 @@ export function ansicht(el, { titel = true, extra = '' } = {}) {
       blatt.replaceChildren(im, ...(felder ?? []).map(([x0, y0, x1, y1]) => { const i = document.createElement('i'); i.className = 'stelle'; i.style.cssText = `left:${(x0 - .008) * 100}%;top:${(y0 - .003) * 100}%;width:${(x1 - x0 + .016) * 100}%;height:${(y1 - y0 + .006) * 100}%`; return i; }));
       const m = $('.stelle', blatt);
       flaeche.scrollTo({ top: m ? Math.max(0, m.offsetTop - flaeche.clientHeight * .3) : 0, left: 0 });
-    } catch (x) { if (n === lauf) blatt.innerHTML = String(html`<p class="leer">${x.message}</p>`); }
+    } catch (x) { if (n === lauf) blatt.innerHTML = String(html`<p class="leer">${!datei || x instanceof TypeError ? 'Diese Seite lässt sich gerade nicht laden.' : x.message}</p>`); }
     finally { if (n === lauf) blatt.classList.remove('laedt'); }
   }
   /** Zwischen „ganze Breite“ und „groß“ wechseln, um den angetippten Punkt herum */

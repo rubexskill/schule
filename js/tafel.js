@@ -145,7 +145,8 @@ export async function weg() {
   nr++;
   if (!T) { el.hidden = true; return; }
   const t = T;
-  await t.schliesse?.();
+  try { await t.schliesse?.(); } catch (e) { console.warn(e); }
+  if (T !== t) return;
   if (t.brett.zeichnet) t.brett.werkzeug({});
   festhalten();
   t.abhoerer?.();

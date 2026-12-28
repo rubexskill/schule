@@ -92,11 +92,12 @@ aktionen.vokFoto = async el => {
   const D = await waehleDateien({ kamera: !!el.dataset.kamera });
   if (!D.length) return;
   let weg = false;
-  const b = blatt({ titel: 'Neue Liste', abbruch: true, beimZu: () => { weg = true; }, inhalt: html`<div class="rechnet"><i></i><p class="hinweis">Die Wortpaare werden gelesen …</p></div>` });
+  const stopp = new AbortController();
+  const b = blatt({ titel: 'Neue Liste', abbruch: true, beimZu: () => { weg = true; stopp.abort(); }, inhalt: html`<div class="rechnet"><i></i><p class="hinweis">Die Wortpaare werden gelesen …</p></div>` });
   try {
     const teile = [];
     for (const d of D.slice(0, 8)) teile.push(await teil(d.type === 'application/pdf' ? new Blob([await d.arrayBuffer()], { type: d.type }) : await verkleinere(d)));
-    const a = await frage([...teile, 'Lies die Vokabelliste aus.'], { art: 'viel', wofuer: 'Vokabelliste lesen', schema: LISTE.schema, system: LISTE.system });
+    const a = await frage([...teile, 'Lies die Vokabelliste aus.'], { art: 'viel', wofuer: 'Vokabelliste lesen', schema: LISTE.schema, system: LISTE.system, signal: stopp.signal });
     if (weg) return;
     const paare = (a.paare ?? []).filter(p => p?.en && p?.de).map(p => ({ en: String(p.en), de: String(p.de) }));
     if (!paare.length) throw new Error('Da waren keine Wortpaare zu erkennen. Mach das Foto gerade und bei gutem Licht.');

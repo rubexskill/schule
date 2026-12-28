@@ -55,15 +55,19 @@ export function pruefe(pfad, roh) {
 // ── IndexedDB ─────────────────────────────────────────────
 let dbP;
 const db = () => dbP ??= new Promise((ok, nein) => {
+  // Safari antwortet nach dem Aufwachen manchmal gar nicht. Ohne Zeitlimit bliebe die App beim Start schwarz.
+  const uhr = setTimeout(() => { dbP = null; nein(new Error('Der Gerätespeicher antwortet nicht.')); }, 5000);
   const r = indexedDB.open('schule', 1);
   r.onupgradeneeded = () => { for (const n of ['dokumente', 'dateien', 'sitzungen']) r.result.createObjectStore(n); };
-  r.onsuccess = () => { r.result.onclose = () => { dbP = null; }; ok(r.result); };
-  r.onerror = () => { dbP = null; nein(r.error); };
+  r.onsuccess = () => { clearTimeout(uhr); r.result.onclose = () => { dbP = null; }; ok(r.result); };
+  r.onerror = () => { clearTimeout(uhr); dbP = null; nein(r.error); };
 });
 async function vorgang(name, art, f) {
-  const d = await db();
+  // iOS trennt die Verbindung im Hintergrund, ohne es zu melden: dann einmal neu öffnen
+  let t;
+  try { t = (await db()).transaction(name, art); } catch (e) { if (e.name !== 'InvalidStateError') throw e; dbP = null; t = (await db()).transaction(name, art); }
   return new Promise((ok, nein) => {
-    const t = d.transaction(name, art), r = f(t.objectStore(name));
+    const r = f(t.objectStore(name));
     t.oncomplete = () => ok(r?.result);
     t.onerror = t.onabort = () => nein(t.error);
   });
@@ -83,7 +87,7 @@ const hoerer = new Set();
 export const beiAenderung = f => { hoerer.add(f); return () => hoerer.delete(f); };
 
 const sichere = pfad => dokumente.setze(pfad, { stand: stand.get(pfad), basis: basis.get(pfad) ?? null, sha: shas.get(pfad) ?? null })
-  .catch(e => console.warn('Speichern im Gerät fehlgeschlagen', pfad, e));
+  .catch(e => { console.warn('Speichern im Gerät fehlgeschlagen', pfad, e); dispatchEvent(new CustomEvent('speicherfehler', { detail: e })); });
 function gemeldet(pfad, quelle = 'hier') { sichere(pfad); for (const f of [...hoerer]) f(pfad, quelle); }
 
 function nimm(pfad, d) {
@@ -93,9 +97,9 @@ function nimm(pfad, d) {
 }
 /** Beim Start: alles außer den Whiteboards in den Speicher holen (die kommen erst beim Öffnen). */
 export async function lade() {
-  try {
-    for (const p of await dokumente.namen()) if (!istTafel(p)) nimm(p, await dokumente.hole(p));
-  } catch (e) { console.warn('Gerätespeicher nicht verfügbar', e); }
+  const alle = async () => { for (const p of await dokumente.namen()) if (!istTafel(p)) nimm(p, await dokumente.hole(p)); };
+  // Klappt es auch beim zweiten Mal nicht, startet die App nicht mit leeren Daten: Die würden sonst überschreiben, was noch nicht abgeglichen ist.
+  try { await alle(); } catch (e) { console.warn('Gerätespeicher', e); await new Promise(ok => setTimeout(ok, 400)); await alle(); }
 }
 /** Whiteboard aus dem Gerät holen (falls noch nicht geschehen). */
 export async function oeffne(pfad) {

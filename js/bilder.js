@@ -85,7 +85,8 @@ export function istLeer(c) {
 /** Foto verkleinern (lange Kante, Standard 1600 px) und als JPEG liefern. Drehung aus der Kamera wird übernommen. */
 export async function verkleinere(datei, kante = 1600, guete = .82) {
   let b;
-  try { b = await createImageBitmap(datei, { imageOrientation: 'from-image' }); }
+  // Manche Dateien aus iCloud liefern nie etwas: nach 20 Sekunden aufgeben statt ewig drehen
+  try { b = await Promise.race([createImageBitmap(datei, { imageOrientation: 'from-image' }), new Promise((_, nein) => setTimeout(nein, 20e3))]); }
   catch { throw new Error('Dieses Bild lässt sich nicht öffnen.'); }
   const k = Math.min(1, kante / Math.max(b.width, b.height)), c = Object.assign(document.createElement('canvas'), { width: Math.round(b.width * k), height: Math.round(b.height * k) }), g = c.getContext('2d');
   g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
