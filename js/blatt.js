@@ -29,7 +29,15 @@ function tastatur() {
   const weg = Math.round(vorher - b.el.offsetTop);
   if (weg && !b.el.classList.contains('gezogen')) b.el.animate?.([{ transform: `translate3d(0,${weg}px,0)` }, { transform: 'none' }], { duration: 280, easing: FEDER });
   const a = document.activeElement;
-  if (neu && b.el.contains(a)) requestAnimationFrame(() => a.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
+  if (neu && b.el.contains(a)) requestAnimationFrame(() => zeigeFeld(a));
+}
+/** Passt das Feld auch ganz ohne Rollen über die Tastatur, dann von oben: So sieht man, wozu es gehört. Sonst nur so weit wie nötig. */
+function zeigeFeld(a) {
+  let box = a.parentElement;
+  while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
+  if (!box) return;
+  const unten = a.getBoundingClientRect().bottom - box.getBoundingClientRect().top + box.scrollTop;
+  if (unten + 8 <= box.clientHeight) box.scrollTo({ top: 0, behavior: 'smooth' }); else a.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 globalThis.visualViewport?.addEventListener('resize', tastatur);
 globalThis.visualViewport?.addEventListener('scroll', tastatur);

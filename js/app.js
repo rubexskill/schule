@@ -29,7 +29,7 @@ addEventListener('error', e => { if (e.error) unerwartet(e); });
 addEventListener('unhandledrejection', unerwartet);
 let jetzt = null, seite = null, nr = 0;
 const el = $('#seite'), app = $('#app');
-const zeichne = () => { try { seite?.zeichne(el, jetzt); } catch (e) { console.error('Seite', jetzt, e); unerwartet(e); } };
+const zeichne = () => { try { seite?.zeichne?.(el, jetzt); } catch (e) { console.error('Seite', jetzt, e); unerwartet(e); } };
 
 async function wechsle() {
   const w = liesWeg(), n = ++nr, vorher = jetzt;
