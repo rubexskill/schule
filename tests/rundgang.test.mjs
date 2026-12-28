@@ -41,7 +41,7 @@ const liste = [];
 for (const [name, groesse] of Object.entries(GROESSEN)) liste.push([name, async () => {
   const live = new FalschesLive(), k = new FalschesGemini(); k.beimVerbinden = ws => live.verbinde(ws);
   const s = await seite(b, S.url, { groesse, dokumente: daten(), gemini: k, schluessel: 'k'.repeat(30), rand: { top: 24, bottom: 20, left: 0, right: 0 } }), fehler = [];
-  const schau = async (ort, wurzel = '#app') => { await s.waitForTimeout(380); for (const f of await s.evaluate(pruefe, wurzel)) fehler.push(`${ort}: ${f}`); };
+  const schau = async (ort, wurzel = '#app') => { await s.waitForTimeout(380); await s.evaluate(() => Promise.race([Promise.all(document.getAnimations().filter(a => a.effect?.getTiming().iterations !== Infinity).map(a => a.finished.catch(() => {}))), new Promise(ok => setTimeout(ok, 1500))])); for (const f of await s.evaluate(pruefe, wurzel)) fehler.push(`${ort}: ${f}`); };
   await s.clock?.setFixedTime?.(new Date(ZEIT)).catch(() => {});
   for (const [hash, da] of ORTE) { await s.evaluate(h => { location.hash = h || '#'; }, hash); await s.waitForSelector(da); await schau(hash || 'Start'); }
   await s.click('[data-akt=abfrage]'); await s.click('[data-a=sprechen]'); await schau('Abfrage', '.blatt');

@@ -110,6 +110,7 @@ svg{display:block}
 .fachseitig .karte{flex:0 1 auto}.fachseitig .karte:last-child{flex:1}
 .zeilen{display:flex;flex-direction:column;margin:-.25rem 0 -.375rem}
 .zeile{display:flex;align-items:center;gap:.75rem;min-height:3.25rem;width:100%;padding:.25rem 0;min-width:0}
+.zeile>svg{width:1rem;height:1rem;color:var(--pfeil);flex:none}
 .zeile+.zeile{border-top:1px solid rgba(255,255,255,.07)}
 .ztext{flex:1;min-width:0;text-align:left;display:block}
 .ztext b{display:block;font-weight:600;font-size:.9375rem;line-height:1.35}.ztext small{display:block;color:var(--grau3);font-size:var(--t13);line-height:1.35}

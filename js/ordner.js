@@ -21,7 +21,14 @@ import { schreibeSeiten } from './probeseiten.js';
 import { fragThemenblatt, fragSeite } from './themenliste.js';
 
 export const dateien = (p, w) => p === ordnerPfad(w.fach) || p === SCHULE;
-export function betritt(w) { rueckeVor(w.fach); liesOffene().then(() => suchProben(w.fach)); if (w.eintrag) setTimeout(() => zeigeEintrag(w.fach, w.eintrag), 60); }
+export function betritt(w) { rueckeVor(w.fach); liesOffene().then(() => suchProben(w.fach)); if (w.eintrag) setTimeout(() => oeffneSobaldDa(w), 60); }
+/** Link auf ein Blatt, das erst beim nächsten Abgleich ankommt (neues Gerät): dann öffnen, wenn es da ist. */
+function oeffneSobaldDa(w, bis = Date.now() + 20e3) {
+  const hier = liesWeg();
+  if (hier.seite !== 'ordner' || hier.eintrag !== w.eintrag) return;
+  if (finde(ordnerPfad(w.fach), 'eintraege', w.eintrag)) zeigeEintrag(w.fach, w.eintrag);
+  else if (Date.now() < bis) setTimeout(() => oeffneSobaldDa(w, bis), 400);
+}
 
 const standZeile = e => { const s = leseStand(e); return s.text ? html`<small class="lstand ${s.art}">${s.art === 'gut' ? ICON.haken : ''}${s.text}</small>` : ''; };
 beiLesen(() => { const w = liesWeg(), el = $('#seite'); if (w.seite === 'ordner' && $('.ordnerseite', el)) zeichne(el, w); });

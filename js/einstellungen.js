@@ -52,7 +52,8 @@ aktionen.einstellungen = () => {
         <h3>Lehrer</h3>
         <div class="feld"><span>Stimme</span><div class="auswahl" data-geraet="stimme">${STIMMEN.map(([k, t]) => html`<button type="button" data-wert="${k}" aria-pressed="${(geraet.hole('stimme') || 'Kore') === k ? 'true' : 'false'}">${t}</button>`)}</div></div>
         <div class="gruppe"><label class="gzl"><span class="links">Gründlich nachdenken<small>Genauer beim Rechnen, antwortet dafür etwas langsamer</small></span><input class="schalter" type="checkbox" role="switch" name="gruendlich" ${geraet.hole('gruendlich') ? 'checked' : ''}></label>
-          <label class="gzl"><span class="links">Live-Gespräch<small>Aus: Du sprichst, nach einer kurzen Pause antwortet der Lehrer</small></span><input class="schalter" type="checkbox" role="switch" name="live" ${geraet.hole('ohneLive') ? '' : 'checked'}></label></div>
+          <label class="gzl"><span class="links">Live-Gespräch<small>Aus: Du sprichst, nach einer kurzen Pause antwortet der Lehrer</small></span><input class="schalter" type="checkbox" role="switch" name="live" ${geraet.hole('ohneLive') ? '' : 'checked'}></label>
+          ${geraet.hole('ohneLive') ? '' : html`<label class="gzl"><span class="links">Neueres Sprachmodell zuerst<small>Klingt natürlicher, wird nach ein paar Minuten aber oft unverständlich</small></span><input class="schalter" type="checkbox" role="switch" name="liveNeu" ${geraet.hole('liveNeu') ? 'checked' : ''}></label>`}</div>
         <h3>Vokabeln</h3><div class="feld"><span>Neue pro Tag</span><div class="auswahl" data-ansicht="vokabelnNeu">${[5, 10, 15, 20].map(n => html`<button type="button" data-wert="${n}" aria-pressed="${(A.vokabelnNeu ?? 10) === n ? 'true' : 'false'}">${n}</button>`)}</div></div>
         <h3>Fächer</h3><div class="gruppe">${FAECHER.map(f => html`<label class="gzl"><i class="punkt" style="background:${f.farbe}"></i><span class="links">${f.name}</span><input class="schalter" type="checkbox" role="switch" data-fach="${f.id}" ${sichtbar(f) ? 'checked' : ''}></label>`)}</div>
         <h3>Hilfe</h3><div class="gruppe"><button class="gzl" data-protokoll><span class="links">Fehlerprotokoll<small>${P.length ? `Zuletzt ${wannWar(new Date(P[0].zeit)) === 'heute' ? uhr(new Date(P[0].zeit)) : wannWar(new Date(P[0].zeit))}: ${P[0].wo}` : 'Keine Fehler'}</small></span><span class="rechts">${P.length || ''}</span></button></div>
@@ -85,7 +86,8 @@ aktionen.einstellungen = () => {
     const t = e.target;
     if (t.dataset.fach) zeigeFach(t.dataset.fach, t.checked);
     if (t.name === 'gruendlich') geraet.setze('gruendlich', t.checked || null);
-    if (t.name === 'live') geraet.setze('ohneLive', !t.checked || null);
+    if (t.name === 'live') { geraet.setze('ohneLive', !t.checked || null); b.neu(); }
+    if (t.name === 'liveNeu') geraet.setze('liveNeu', t.checked || null);
   });
   b.el.addEventListener('submit', async e => {
     e.preventDefault();
