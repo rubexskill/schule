@@ -38,12 +38,11 @@ const karte = (f, e) => html`<button class="blattkarte tipp" data-akt="eintragAu
 
 let suche = '';
 export function zeichne(el, w) {
-  const f = holeFach(w.fach), alle = eintraege(f.id), L = letzteArbeit(f.id), q = suche.trim().toLowerCase();
-  const E = q ? alle.filter(e => [e.titel, e.inhalt, ...(e.themen ?? [])].join(' ').toLowerCase().includes(q)) : alle;
+  const f = holeFach(w.fach), alle = eintraege(f.id), L = letzteArbeit(f.id);
   const bilder = offeneBilder(f.id), anfragen = Math.ceil(bilder / BUENDEL);
   const frage = verdacht(f.id);
-  const neu = E.filter(e => !L || (e.datum ?? '') > L), alt = E.filter(e => L && (e.datum ?? '') <= L);
-  // Kopf, Suchfeld und Liste getrennt: Beim Tippen ändert sich nur die Liste. Das Feld bleibt, sonst zuckt die Tastatur bei jedem Buchstaben.
+  const neu = alle.filter(e => !L || (e.datum ?? '') > L), alt = alle.filter(e => L && (e.datum ?? '') <= L);
+  // Kopf, Suchfeld und Liste getrennt: Das Feld bleibt, sonst zuckt die Tastatur bei jedem Buchstaben.
   zeige(el, html`<div class="fachseite ordnerseite" style="--f:${f.farbe}">${seitenkopf('Ordner', f.name)}<div class="durch" data-teil="oben"></div>
     ${alle.length > 6 ? html`<input class="eingabe suche" type="search" placeholder="Im Ordner suchen" aria-label="Im Ordner suchen" autocomplete="off" enterkeyhint="search">` : ''}<div class="durch" data-teil="liste"></div></div>`);
   zeige($('[data-teil=oben]', el), html`
@@ -54,13 +53,25 @@ export function zeichne(el, w) {
     ${bilder ? html`<section class="karte bilderkarte"><span class="links"><b>${mehrzahl(bilder, 'Bildseite', 'Bildseiten')} noch nicht gelesen</b><small>${hatSchluessel() ? `Fotos, Scans und Handschrift liest Gemini, ${anfragen === 1 ? 'mit einer Anfrage' : `mit etwa ${anfragen} Anfragen`}. Alles andere hat die App schon gelesen.` : 'Dafür brauchst du den Gemini-Schlüssel. Text aus PDFs geht ohne.'}</small></span>${hatSchluessel() ? html`<button class="knopf zweit" data-akt="bilderLesen" data-fach="${f.id}" ${liest() ? 'disabled' : ''}>Lesen</button>` : ''}</section>` : ''}`);
   zeige($('[data-teil=liste]', el), html`
     ${!alle.length ? html`<section class="karte mitte"><p class="leer"><b>Noch leer</b>Fotografier ein Arbeitsblatt oder einen Hefteintrag. Der Lehrer liest es und kennt danach euren Stoff.</p></section>` : ''}
-    ${neu.length ? html`<h2 class="ab">${L ? 'Seit der letzten Arbeit' : 'Alle Blätter'}</h2><div class="blaetter">${neu.map(e => karte(f.id, e))}</div>` : alle.length && L && !q ? html`<p class="leer">Seit der letzten Arbeit ist noch nichts dazugekommen.</p>` : ''}
-    ${alt.length ? html`<h2 class="ab">Davor</h2><div class="blaetter alt">${alt.map(e => karte(f.id, e))}</div>` : ''}
-    ${q && !E.length ? html`<p class="leer"><b>Nichts gefunden</b>Versuch ein anderes Wort.</p>` : ''}`);
+    ${neu.length ? html`<section class="durch"><h2 class="ab">${L ? 'Seit der letzten Arbeit' : 'Alle Blätter'}</h2><div class="blaetter">${neu.map(e => karte(f.id, e))}</div></section>` : alle.length && L ? html`<p class="leer" data-ohnesuche>Seit der letzten Arbeit ist noch nichts dazugekommen.</p>` : ''}
+    ${alt.length ? html`<section class="durch"><h2 class="ab">Davor</h2><div class="blaetter alt">${alt.map(e => karte(f.id, e))}</div></section>` : ''}
+    <p class="leer" data-nichts hidden><b>Nichts gefunden</b>Versuch ein anderes Wort.</p>`);
   const s = $('.suche', el);
   if (s && s.value !== suche) s.value = suche;
-  if (s && !s.dataset.an) { s.dataset.an = 1; s.addEventListener('input', () => { suche = s.value; zeichne(el, w); }); s.addEventListener('keydown', x => { if (x.key === 'Enter') s.blur(); }); }
+  if (s && !s.dataset.an) { s.dataset.an = 1; s.addEventListener('input', () => { suche = s.value; cancelAnimationFrame(bald); bald = requestAnimationFrame(() => filtere(el, w.fach)); }); s.addEventListener('keydown', x => { if (x.key === 'Enter') s.blur(); }); }
+  filtere(el, f.id);
   ladeBilder(el);
+}
+/** Beim Suchen wird nichts neu gebaut, nur aus- und eingeblendet. So bleibt das Tippen auch bei hundert Blättern flüssig. */
+let bald = 0;
+function filtere(el, fach) {
+  const q = suche.trim().toLowerCase(), liste = $('[data-teil=liste]', el);
+  if (!liste) return;
+  const passt = q && new Set(eintraege(fach).filter(e => [e.titel, e.inhalt, ...(e.themen ?? [])].join(' ').toLowerCase().includes(q)).map(e => String(e.id)));
+  for (const k of liste.querySelectorAll('.blattkarte')) k.hidden = !!q && !passt.has(k.dataset.id);
+  for (const t of liste.querySelectorAll('section.durch')) t.hidden = !t.querySelector('.blattkarte:not([hidden])');
+  for (const x of liste.querySelectorAll('[data-ohnesuche]')) x.hidden = !!q;
+  $('[data-nichts]', liste).hidden = !q || passt.size > 0;
 }
 /** Vorschaubilder nachladen, sobald sie zu sehen sind. PDFs bekommen ihre erste Seite. */
 const sicht = globalThis.IntersectionObserver && new IntersectionObserver(l => { for (const x of l) if (x.isIntersecting) { sicht.unobserve(x.target); ladeBild(x.target); } }, { rootMargin: '300px' });

@@ -129,7 +129,7 @@
 .lz.neu .stabelle table{background:var(--pp)}.lz.neu .stabelle th{background:var(--lf)}.lz.neu .scode{background:var(--lf)}
 .l-formel.neu{padding-left:.8em}
 .l-formel.neu .formel{font-size:1.12em}
-.lplatz{position:absolute;border:calc(var(--u)*2) dashed rgba(11,130,114,.32);border-radius:calc(var(--u)*18);transition:top .3s,height .3s}
+.lplatz{position:absolute;border:calc(var(--u)*2) dashed rgba(11,130,114,.32);border-radius:calc(var(--u)*18)}
 .lplatz.aufdunkel{border-color:rgba(95,227,208,.3)}
 .lplatz span{position:absolute;right:.9em;top:.55em;font:600 calc(var(--u)*17)/1 Inter,sans-serif;color:rgba(11,130,114,.6)}.lplatz.aufdunkel span{color:rgba(95,227,208,.6)}
 

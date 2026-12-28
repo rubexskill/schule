@@ -74,7 +74,8 @@ export function erstelleSchrift(brett, ebene) {
         let d = da.get(id);
         if (!d) { const el = document.createElement('div'); el.innerHTML = '<span>Dein Platz</span>'; ebene.append(el); da.set(id, d = { el }); }
         d.el.className = `lplatz ${dunkel}`;
-        d.el.style.cssText = `left:calc(var(--u)*${RAND});width:calc(var(--u)*${SPALTE});top:calc(var(--u)*${brett.topVon(i) + p[0]});height:calc(var(--u)*${p[1] - p[0]})`;
+        const lage = `left:calc(var(--u)*${RAND});width:calc(var(--u)*${SPALTE});top:calc(var(--u)*${brett.topVon(i) + p[0]});height:calc(var(--u)*${p[1] - p[0]})`;
+        if (d.lage !== lage) { d.el.style.cssText = d.lage = lage; d.el.animate?.([{ opacity: 0 }, { opacity: 1 }], 300); }
       }
     });
     for (const [id, d] of da) if (!soll.has(id)) { d.el.remove(); da.delete(id); }

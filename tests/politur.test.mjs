@@ -142,7 +142,9 @@ describe('Politur', { concurrency: 3 }, () => {
     await s.evaluate(() => import('./js/speicher.js').then(m => m.speichere('schule-daten/physik/index.json', 'eintraege', { id: 'neu', titel: 'Beispielblatt 1 neu', art: 'heft', datum: '2027-03-09', inhalt: 'x', themen: [], dateien: [] })));
     await s.waitForSelector('text=Beispielblatt 1 neu');
     assert.deepEqual(await s.evaluate(() => [document.activeElement === window.__feld, window.__feld.value]), [true, 'Beispielblatt 1']);
-    assert.equal(await s.locator('.blattkarte').count(), 12);
+    assert.equal(await s.locator('.blattkarte:visible').count(), 12);
+    await s.keyboard.type(' gibt es nicht'); await s.waitForSelector('text=Nichts gefunden'); assert.deepEqual([await s.locator('.blattkarte:visible').count(), await s.locator('.ordnerseite h2:visible').count()], [0, 0]);
+    await s.locator('.suche').fill(''); await s.waitForSelector('text=Beispielblatt 2'); assert.ok(await s.locator('.blattkarte:visible').count() > 30);
     await fertig(s);
   });
 

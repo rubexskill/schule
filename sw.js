@@ -1,5 +1,5 @@
 // Service Worker: App startet offline. Version immer zusammen mit js/version.js hochzählen.
-const VERSION = 12;
+const VERSION = 13;
 const CACHE = `schule-v${VERSION}`;
 const DATEIEN = [
   './', 'index.html', 'manifest.json', 'css/app.css', 'css/tafel.css', 'fonts/inter.woff2', 'fonts/patrick-hand.woff2',
