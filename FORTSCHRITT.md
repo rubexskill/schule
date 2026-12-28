@@ -15,7 +15,50 @@ Zum Weitermachen reicht: „mach weiter“. Dann `GESCHMACK.md` und diese Datei 
 - **Version 9 – nach dem ersten Test auf dem iPad:** siehe „Was in Version 9 anders ist“.
 - **Version 10 – nach der ersten echten Stunde:** Handschrift, Quellen, Themenliste. Siehe „Was in Version 10 anders ist“.
 - **Version 11:** Zahlen als Zahl lesen, alte Themenliste neu erzeugen.
-- **Version 12:** Lehrer führt selbst, Stimme, Whiteboard, Erklärungen von Claude, Probeklausuren. Siehe gleich hier drunter.
+- **Version 12:** Lehrer führt selbst, Stimme, Whiteboard, Erklärungen von Claude, Probeklausuren. Siehe „Was in Version 12 anders ist“.
+- **Version 13:** Politur, damit sich alles wie eine echte App anfühlt. Siehe gleich hier drunter.
+
+## Politur (Version 13)
+Geprüft auf iPad 11 und 13 (quer und hoch), iPhone 15 (hoch und quer) und iPhone SE, jeweils als App vom Home-Bildschirm mit echten Rändern und nachgebauter Tastatur.
+
+| | Vorher | Nachher |
+|---|---|---|
+| Tastatur geht auf | Das Fenster sprang in zwei Schritten, hohe Fenster rutschten nach oben raus | Eine einzige Bewegung, hohe Fenster bleiben stehen |
+| Schließen mit offener Tastatur | Fenster zuckte erst nach unten | Gleitet direkt raus |
+| Vokabel tippen | Gesuchtes Wort oder „Prüfen“ war abgeschnitten (iPad und iPhone quer) | Auf dem iPad ist beides zu sehen, auf dem iPhone quer das Wort und das Feld |
+| Suche im Ordner | Ganze Seite wurde bei jedem Buchstaben neu gebaut, auch das Suchfeld | Feld bleibt, Blätter werden nur ausgeblendet |
+| Drehen | Offene Menüs hingen danach an der falschen Stelle | Menü geht zu, Layout stimmt im selben Bild |
+| Zurück aus dem Hintergrund | Auf dem Whiteboard entstand ein Fehler im Protokoll, Tastaturabstand konnte hängen bleiben | Nichts wird neu gebaut, nichts verschiebt sich |
+| Menüs und Leisten | Konnten in Rand und Dynamic Island ragen, zu hohe Menüs waren abgeschnitten | Bleiben im sicheren Bereich und lassen sich rollen |
+| Rollen | Text lief unter die Uhrzeit | Oben liegt ein dunkler Verlauf |
+| Whiteboard auf iPad 11 hoch | Schmaler dunkler Streifen unter der Seite | Weg |
+| Fach mit vielen Hausaufgaben | Die großen Knöpfe wurden mehrere Bildschirme lang | Bleiben so groß wie der Schirm |
+| Lange Meldung, langer Code | Lief aus dem Bild | Bricht um |
+| Auswahl „Karten, Tippen, Sprechen“ | Text saß links | Mittig |
+| Lehrer-Leiste, Pfeile (schon in Version 12) | Leiste zuckte beim Sprechen, ein Pfeil war riesig | Ruhig, richtige Größe |
+
+**Ruckeln:** Bilder, die länger als 34 ms brauchen, bei 6-fach gebremstem Prozessor.
+
+| | Vorher | Nachher |
+|---|---|---|
+| Fenster auf / zu | 16 / 6 | 1 / 0 |
+| Vokabelliste (150) auf / zu | 15 / 6 | 2 / 2 |
+| Tippen in der Vokabelliste | 6 | 0 |
+| Tastatur auf / zu | 8 / 9 | 1 / 0 |
+| Suche im Ordner (123 Blätter) | 10 | 3 |
+
+- **Hauptursache:** Weichzeichner hinter bewegten Flächen. Sie sind jetzt einfarbig und fast deckend.
+- **Übrig:** Beim Öffnen von Whiteboard, Seitenleiste und einem sehr vollen Ordner gibt es bei dieser Bremse noch 2 bis 5 lange Bilder ganz am Anfang der Bewegung.
+- **Ehrlich:** Alles in Chromium gemessen, nicht in Safari und nicht auf einem echten Gerät. Die echte iPad-Tastatur kann sich noch anders verhalten. Weiterarbeiten im Hintergrund erlaubt iOS nicht, die App macht beim Zurückkommen weiter.
+- Neue Testreihe: `tests/politur.test.mjs`.
+
+## Version 13 prüfen (0 Anfragen)
+1. App ganz schließen und öffnen, bis unten „Version 13“ steht.
+2. **iPad:** Fach → „Eintragen“ bei Hausaufgaben, ins Feld tippen, Tastatur auf und zu, dann mit offener Tastatur „Abbrechen“. Nichts darf springen.
+3. **iPad:** Vokabeln → Abfrage → „Tippen“, quer und hoch: Wort, Feld und „Prüfen“ sichtbar.
+4. **iPad:** Whiteboard: Seitenleiste auf und zu, drei Punkte öffnen, dabei drehen.
+5. **iPad:** mitten im Eintippen in eine andere App und zurück: Text noch da, nichts flackert.
+6. **iPhone:** Startseite rollen (Uhrzeit bleibt frei), dieselbe Hausaufgabe tippen, einmal quer drehen.
 
 ## Was in Version 12 anders ist
 **1. Lehrer führt selbst**

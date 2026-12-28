@@ -20,6 +20,13 @@ Jeder Agent liest diese Datei zuerst, danach `FORTSCHRITT.md`. Vorbild für alle
 - Höhe und Ränder nur über `--hoehe`, `--oben`, `--unten` (`js/hoehe.js`), nie direkt `100vh` oder `env(…)`.
 - **iOS 26 legt oben einen Schleier** über Apps vom Home-Bildschirm. Dort steht nie etwas Wichtiges (`--luft`).
 
+## Bewegung und Tastatur
+- Nur `transform` und `opacity` bewegen. Kein `backdrop-filter` auf oder hinter etwas, das sich bewegt: Das war die Hauptursache fürs Ruckeln.
+- Tastatur: `js/blatt.js` setzt `--tasten` und die Klasse `tippt` nur am offenen Fenster, nie an `html`. Eine Bewegung, kein zweiter Schritt.
+- Ein Eingabefeld, in dem gerade getippt wird, nie neu bauen. Listen beim Suchen aus- und einblenden statt neu zeichnen.
+- Schwebendes geht beim Drehen zu und bleibt in den `env(safe-area-inset-*)`.
+- Prüfen mit `GERAETE` und `tastatur()` aus `tests/hilfen.mjs`, Bilder mit `BILDER=ordner node --test tests/politur.test.mjs`.
+
 ## Arbeiten
 - Immer zuerst `git pull`. Nie zwei Agenten gleichzeitig am selben Repo.
 - Bei jeder Änderung die Version in `js/version.js` **und** `sw.js` hochzählen, neue Dateien in `sw.js` eintragen. `tests/einheit.test.mjs` prüft das.
