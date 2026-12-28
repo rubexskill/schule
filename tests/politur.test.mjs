@@ -121,6 +121,19 @@ describe('Politur', { concurrency: 3 }, () => {
     await fertig(s);
   });
 
+  test('Sehr viele Einträge und sehr lange Namen: Knöpfe behalten ihre Größe, nichts ragt heraus', async () => {
+    const W = 'Donaudampfschifffahrtsgesellschaftskapitänsmützenabzeichen', d = daten();
+    d['dashboard-daten/schule.json'].hausaufgaben.push(...Array.from({ length: 20 }, (_, i) => ({ id: 'v' + i, fach: 'Physik', aufgabe: i % 2 ? W + W : LANG, bis: '2027-03-11', minuten: 20, link: '', erledigt: null, geaendert: g })));
+    for (const name of ['iPad 11 quer', 'iPad 13 quer', 'iPhone 15']) {
+      const normal = await auf(name, { hash: '#fach=mathe' }), s = await auf(name, { dokumente: d, hash: '#fach=physik' }), hoch = x => x.locator('.grossknopf').first().evaluate(e => e.offsetHeight);
+      await s.waitForSelector('.grossknopf');
+      const [a, n] = [await hoch(s), await hoch(normal)]; assert.ok(Math.abs(a - n) <= 24, `${name}: Knopf ${a} statt ${n} hoch`);
+      await s.evaluate(W => import('./js/blatt.js').then(m => m.meldung('Lange Meldung mit ' + W + W, { text: 'Rückgängig', tu() {} })), W); await s.waitForTimeout(500);
+      assert.deepEqual(await s.evaluate(() => [...document.querySelectorAll('#meldung,#meldung *,.zeile *')].filter(e => e.offsetWidth && (e.getBoundingClientRect().right > innerWidth || e.getBoundingClientRect().left < 0)).map(e => e.outerHTML.slice(0, 60))), []);
+      await fertig(normal); await fertig(s);
+    }
+  });
+
   test('Suche im Ordner: Das Feld bleibt beim Tippen dasselbe, auch wenn nebenbei neu gezeichnet wird', async () => {
     const s = await auf('iPad 11 quer', { viele: 30 });
     await hin(s, '#fach=physik&ordner', '.suche');
