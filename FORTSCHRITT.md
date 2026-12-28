@@ -17,7 +17,29 @@ Zum Weitermachen reicht: „mach weiter“. Dann `GESCHMACK.md` und diese Datei 
 - **Version 11:** Zahlen als Zahl lesen, alte Themenliste neu erzeugen.
 - **Version 12:** Lehrer führt selbst, Stimme, Whiteboard, Erklärungen von Claude, Probeklausuren. Siehe „Was in Version 12 anders ist“.
 - **Version 13:** Politur, damit sich alles wie eine echte App anfühlt. Siehe weiter unten.
-- **Version 14:** Mikrofon und Kamera nach dem Ablehnen neu erlauben, nichts hängt mehr. Siehe gleich hier drunter.
+- **Version 14:** Mikrofon und Kamera nach dem Ablehnen neu erlauben, nichts hängt mehr. Siehe weiter unten.
+- **Version 15:** Stunden, Übungsrunden und Probeklausur-Versuche lassen sich löschen. Siehe gleich hier drunter.
+
+## Version 15: Löschen (nach `zentrale/auftraege/schule-feedback-v12.md`)
+
+- **Wo:** Fachseite „Stunden & Whiteboards“, Vorbereitung „Übungsrunden“, Probeklausur „Versuche“.
+- **Einzeln:** nach links wischen oder „…“ → Löschen. **Mehrere:** „Auswählen“, antippen, „2 löschen“.
+- **Rückgängig:** etwa 6 Sekunden lang. Wechselst du vorher aus der App, wird sofort gelöscht.
+- **Fortschritt:** Stand und Lernstand werden aus den übrigen Runden neu gerechnet. Noch offene Aufgaben, die nur aus dieser Runde im Lern-Pool liegen, verschwinden auch. Erledigte und schon in den Tagesplan verteilte bleiben.
+- **Abgleich:** Gelöschtes wird vermerkt und kommt nicht über die Zentrale zurück.
+- **Unter 1 Minute:** Brichst du eine Stunde gleich ab, wird nichts gespeichert und keine Anfrage für die Auswertung verbraucht. Schreibst du selbst etwas aufs Whiteboard, bleibt es erhalten.
+- **Grenze:** Was Runden **vor Version 15** zum Stand beigetragen haben, ist nicht protokolliert und lässt sich nicht zurückrechnen. Dafür gibt es: Thema antippen → „Stand zurücksetzen“.
+- **Getestet:** `tests/loeschen.test.mjs` in Chromium und in WebKit (iPad-Maße, als Home-Bildschirm-App gemeldet). Das ist WebKit unter Linux, nicht Safari auf dem iPad. Wischen mit echter Berührung nur in Chromium, in WebKit mit der Maus.
+
+## Version 15 prüfen (höchstens 1 Live-Anfrage)
+
+1. App ganz schließen, neu öffnen, bis unten „Version 15“ steht.
+2. Ein Fach: bei einer Testrunde nach links wischen → „Löschen“ → „Rückgängig“.
+3. Nochmal löschen, diesmal über „…“, und warten, bis die Meldung weg ist.
+4. „Auswählen“ → zwei antippen → „2 löschen“.
+5. „Arbeit vorbereiten“: Stimmen die Prozente? Bei alten Testwerten: Thema antippen → „Stand zurücksetzen“.
+6. Eine Stunde starten und nach wenigen Sekunden beenden (1 Live-Anfrage): Es erscheint kein neuer Eintrag.
+7. Auf dem iPhone nachsehen: Das Gelöschte ist auch dort weg.
 
 ## Politur 2, erster Teil (Version 14, nach `zentrale/auftraege/politur-2.md`)
 **Bekannte Fehler**

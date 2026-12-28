@@ -6,6 +6,7 @@ import { AUSWERTUNG } from './auftrag.js';
 import { fach as holeFach } from './faecher.js';
 import { klausur, klausurThemen, inDenPool } from './lernen.js';
 import { vorbereitung, werteEin } from './vorbereitung.js';
+import { merkeStunde, stundeGeloescht } from './verlauf.js';
 import { blatt, meldung } from './blatt.js';
 
 const sitzungen = lager('sitzungen');
@@ -30,16 +31,17 @@ export async function werteAus(satz, { nebenbei = false } = {}) {
   }
   await sitzungen.weg(satz.id).catch(() => {});
   // Fenster vorher zugemacht? Die Auswertung ist trotzdem da und darf nicht verloren gehen.
-  if (!b || zu) return meldung('Deine Stunde ist ausgewertet', { text: 'Ansehen', tu: () => oeffne(fertig, satz.ziel) }, 12000);
+  if (!b || zu) return meldung('Deine Stunde ist ausgewertet', { text: 'Ansehen', tu: () => oeffne(fertig, satz) }, 12000);
   b.neu();
-  binde(b, fertig, satz.ziel);
+  binde(b, fertig, satz);
 }
-function oeffne(a, ziel) { binde(blatt({ titel: 'Deine Stunde', abbruch: true, rechts: html`<button class="fertigknopf" data-ok>Übernehmen</button>`, inhalt: zeig(a, ziel) }), a, ziel); }
+function oeffne(a, satz) { binde(blatt({ titel: 'Deine Stunde', abbruch: true, rechts: html`<button class="fertigknopf" data-ok>Übernehmen</button>`, inhalt: zeig(a, satz.ziel) }), a, satz); }
 const zeig = (a, ziel) => html`<p class="stundentext">${a.kurz}</p>
   ${a.themen.length ? html`<div class="gruppe">${a.themen.map(t => html`<div class="gzl themastand"><span class="links">${t.titel}<span class="balken"><i style="width:${t.stand}%;background:${t.stand >= 70 ? 'var(--gruen)' : 'var(--blau)'}"></i></span></span><b class="ziffern">${t.stand} %</b></div>`)}</div>` : ''}
   ${a.aufgaben.length ? html`<h3>Kommt in deinen Lern-Pool</h3><div class="gruppe">${a.aufgaben.map((t, i) => html`<button class="gzl" data-aufgabe="${i}" aria-pressed="true"><span class="kreis an">${ICON.haken}</span><span class="links">${t.titel}<small>${t.minuten} Min</small></span></button>`)}</div><p class="hinweis">Das Dashboard verteilt sie in deine freie Zeit.</p>` : ''}
   ${ziel.klausur && klausur(ziel.klausur) && a.themen.length ? html`<p class="hinweis">Der Lernstand der Arbeit wird damit neu berechnet.</p>` : ''}`;
-function binde(b, a, ziel) {
+function binde(b, a, satz) {
+  const { ziel } = satz, stunde = { id: satz.id, tafel: ziel.tafel, ...(ziel.versuch && { versuch: ziel.versuch }), zeit: satz.zeit, dauer: satz.dauer, thema: ziel.thema, modus: ziel.modus };
   const an = new Set(a.aufgaben.keys()), ok = $('[data-ok]', b.el);
   ok.disabled = false;
   b.el.addEventListener('click', e => {
@@ -47,8 +49,10 @@ function binde(b, a, ziel) {
     if (z) { const i = Number(z.dataset.aufgabe), neu = !an.has(i); if (neu) an.add(i); else an.delete(i); z.setAttribute('aria-pressed', neu); $('.kreis', z).classList.toggle('an', neu); }
     if (!e.target.closest('[data-ok]')) return;
     b.zu();
-    const k = klausur(ziel.klausur), stand = a.themen.length ? werteEin(ziel.fach, ziel.klausur, a.themen) : null;
+    if (stundeGeloescht(ziel.fach, stunde)) return meldung('Diese Stunde hast du gelöscht.');
+    const k = klausur(ziel.klausur), stand = a.themen.length ? werteEin(ziel.fach, ziel.klausur, a.themen, stunde) : null;
     const neu = inDenPool(k?.fach ?? holeFach(ziel.fach).name, a.aufgaben.filter((_, i) => an.has(i)), k?.id);
+    merkeStunde(ziel.fach, { ...stunde, ...(neu.length && { pool: neu.map(x => x.id) }) });
     meldung([stand && `Lernstand ${stand[1]} %`, neu.length && `${neu.length} ${neu.length === 1 ? 'Aufgabe' : 'Aufgaben'} im Lern-Pool`].filter(Boolean).join(' · ') || 'Gesichert ✓');
   });
 }

@@ -53,6 +53,7 @@ test('Test ohne Termin: Themen tippen, Stunde startet mit Thema; Termin eintrage
   assert.match(text, /Thema jetzt: Vektoren/); assert.match(text, /von Grund auf/);
   live.hoere('Eine Antwort von mir'); live.sprich('Ja.'); live.hoere('Noch eine Antwort');
   await s.waitForTimeout(300);
+  await s.evaluate(() => import('./js/tafel.js').then(({ T }) => { T.stunde.start -= 70e3; }));
   await s.click('[data-l=ende]'); await s.waitForSelector('.themastand'); await s.click('.blatt [data-ok]');
   await s.waitForTimeout(400);
   await s.goBack();

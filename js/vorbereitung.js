@@ -4,6 +4,7 @@
 import { finde, speichere, ordnerPfad } from './speicher.js';
 import { klausur, klausurThemen, lernstand, setzeLernstand } from './lernen.js';
 import { neueId, klemme } from './hilfe.js';
+import { stunden, merkeStunde, stundeGeloescht } from './verlauf.js';
 
 export const norm = t => String(t).toLowerCase().replace(/[^a-zäöüß0-9]+/g, ' ').trim();
 export const vorbereitung = (fach, id) => (id ? finde(ordnerPfad(fach), 'vorbereitungen', id) : undefined);
@@ -63,24 +64,58 @@ export function lernplan(themen, { test = false, proben = [] } = {}) {
   return aus;
 }
 /** Bewertung einer Stunde eintragen. Der Lernstand der Klausur ist der Schnitt; noch nicht geübte Themen zählen mit dem bisherigen Stand. */
-export function werteEin(fach, id, bewertung) {
+export function werteEin(fach, id, bewertung, stunde) {
+  if (stunde && stundeGeloescht(fach, stunde)) return null;
   const k = klausur(id);
   let v = vorbereitung(fach, id);
   if (k) v = setzeThemen(fach, id, klausurThemen(k).length ? klausurThemen(k) : v?.themen.length ? v.themen.map(t => t.titel) : bewertung.map(b => b.titel));
   if (!v) return null;
-  const heute = new Date().toISOString(), themen = v.themen.map(t => ({ ...t })), getroffen = new Set();
+  const heute = new Date().toISOString(), themen = v.themen.map(t => ({ ...t })), getroffen = new Set(), gezaehlt = [];
   for (const b of bewertung) {
     const t = passendesThema(themen, b.titel), stand = klemme(Math.round(Number(b.stand) || 0), 0, 100);
     if (!t || getroffen.has(t.id)) continue;
     getroffen.add(t.id);
+    gezaehlt.push({ id: t.id, stand });
+    // Stand vor der ersten protokollierten Stunde: von hier aus wird nach dem Löschen neu gerechnet
+    if (stunde && !('basis' in t)) Object.assign(t, { basis: t.stand ?? null, basisGeuebt: t.geuebt });
     // Eine Stunde allein wirft das Bild nicht um: Der neue Eindruck zählt zu zwei Dritteln.
     t.stand = t.stand == null ? stand : Math.round(t.stand / 3 + stand * 2 / 3);
     t.geuebt = heute;
   }
   if (!getroffen.size) return null;
-  speichere(ordnerPfad(fach), 'vorbereitungen', { ...v, themen });
+  const vorher = k && lernstand(k);
+  speichere(ordnerPfad(fach), 'vorbereitungen', { ...v, themen, ...(stunde && k && { basisLern: v.basisLern ?? vorher }) });
+  if (stunde) merkeStunde(fach, { ...stunde, klausur: id, bewertung: gezaehlt });
   if (!k) return null;
-  const vorher = lernstand(k);
-  setzeLernstand(id, themen.reduce((n, t) => n + (t.stand ?? vorher), 0) / themen.length);
+  setzeLernstand(id, schnitt(themen, vorher));
   return [vorher, lernstand(klausur(id))];
+}
+
+const schnitt = (themen, sonst) => themen.reduce((n, t) => n + (t.stand ?? sonst), 0) / themen.length;
+const nachZeit = (a, b) => (a.zeit ?? '').localeCompare(b.zeit ?? '');
+/** Nach dem Löschen: Stand und Lernstand nur aus den übrigen Stunden neu rechnen. */
+export function rechneNeu(fach, id) {
+  const v = vorbereitung(fach, id);
+  if (!v) return;
+  const R = stunden(fach).filter(r => r.klausur === id && r.bewertung?.length).sort(nachZeit);
+  const einer = t => {
+    if (!('basis' in t)) return t;
+    let stand = t.basis, geuebt = t.basisGeuebt;
+    for (const r of R) { const b = r.bewertung.find(b => b.id === t.id); if (b) { stand = stand == null ? b.stand : Math.round(stand / 3 + b.stand * 2 / 3); geuebt = r.zeit; } }
+    return { ...t, stand, geuebt };
+  };
+  const themen = v.themen.map(einer);
+  speichere(ordnerPfad(fach), 'vorbereitungen', { ...v, themen, frueher: v.frueher?.map(einer), ...(!R.length && { basisLern: undefined }) });
+  if (klausur(id) && v.basisLern != null) setzeLernstand(id, R.length ? schnitt(themen, v.basisLern) : v.basisLern);
+}
+/** „Stand zurücksetzen“: auch für Stunden von früher, über die nichts protokolliert ist. → rückgängig() */
+export function vergissStand(fach, id, titel) {
+  const v = vorbereitung(fach, id), t = v?.themen.find(t => norm(t.titel) === norm(titel));
+  if (!t) return null;
+  const k = klausur(id), alt = structuredClone(v), lern = k && lernstand(k), R = stunden(fach).filter(r => r.klausur === id && r.bewertung?.some(b => b.id === t.id)), altR = structuredClone(R);
+  const themen = v.themen.map(x => { if (x !== t) return x; const { basis, basisGeuebt, geuebt, ...rest } = x; return { ...rest, stand: null }; });
+  speichere(ordnerPfad(fach), 'vorbereitungen', { ...v, themen });
+  for (const r of R) merkeStunde(fach, { ...r, bewertung: r.bewertung.filter(b => b.id !== t.id) });
+  if (k) setzeLernstand(id, themen.some(x => x.stand != null) ? schnitt(themen, v.basisLern ?? 0) : v.basisLern ?? 0);
+  return () => { speichere(ordnerPfad(fach), 'vorbereitungen', alt); for (const r of altR) merkeStunde(fach, r); if (k) setzeLernstand(id, lern); };
 }

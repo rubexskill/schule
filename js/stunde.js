@@ -22,7 +22,7 @@ import { wo } from './lesen.js';
 
 const sitzungen = lager('sitzungen');
 /** Wie lange eine Verbindung mit gemini-live-1 hält, bevor sie in einer Pause erneuert wird: Danach kippt laut Google-Forum oft die Stimme. */
-const FRISCH_NACH = 4.5 * 60e3;
+const FRISCH_NACH = 4.5 * 60e3, MINDESTENS = 60e3;
 const zahlen = l => (Array.isArray(l) ? l.map(Number) : []).filter(Number.isFinite);
 
 export class Stunde {
@@ -474,8 +474,10 @@ export class Stunde {
     if (wer === 'schueler' && this.art === 'live' && !ganz) { clearTimeout(this.denkUhr); this.denkUhr = setTimeout(() => { if (this.zustand === 'hoert' && !this.ton.spricht) { this.setze('denkt'); this.denkUhr = setTimeout(() => { if (this.zustand === 'denkt') this.setze('hoert'); }, 9000); } }, 700); }
   }
   verlaufText(max) { const t = this.protokoll.map(p => `${p.wer === 'lehrer' ? 'Lehrer' : 'Schüler'}: ${p.text.trim()}`).join('\n'); return t.length > max ? '… ' + t.slice(-max) : t; }
-  get lohnt() { return this.protokoll.filter(p => p.wer === 'schueler' && p.text.trim().length > 3).length >= 2; }
-  satz() { return { id: this.id, ziel: this.ziel, zeit: new Date(this.start).toISOString(), text: this.verlaufText(40000) }; }
+  /** Gleich wieder abgebrochen: Dann wird nichts gespeichert. */
+  get kurz() { return (this.dauer ?? Date.now() - this.start) < MINDESTENS; }
+  get lohnt() { return !this.kurz && this.protokoll.filter(p => p.wer === 'schueler' && p.text.trim().length > 3).length >= 2; }
+  satz() { return { id: this.id, ziel: this.ziel, zeit: new Date(this.start).toISOString(), dauer: Math.round((this.dauer ?? Date.now() - this.start) / 1000), text: this.verlaufText(40000) }; }
   sichere() { if (this.lohnt) sitzungen.setze(this.id, this.satz()).catch(() => {}); }
 
   async haltWach() { try { this.wach = await navigator.wakeLock?.request('screen'); } catch { /* geht nicht überall */ } }
@@ -483,6 +485,7 @@ export class Stunde {
   beende(fehler) {
     if (this.vorbei) return;
     this.vorbei = true;
+    this.dauer = Date.now() - this.start;
     clearInterval(this.takt); clearTimeout(this.denkUhr);
     this.laeuft?.abort();
     this.leitung?.schliesse();

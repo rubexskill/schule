@@ -83,7 +83,7 @@ export function richteEin(T, el) {
     if (stunde || T.geht || !T.brett.seiten) return doch();
     startet = false;
     schrift.zeige(true);
-    const w = T.w, ziel = { fach: T.f.id, thema: w.thema && !w.hausaufgabe ? w.thema : '', klausur: T.klausur || '', hausaufgabe: T.hausaufgabe || '', modus: w.modus || (T.hausaufgabe ? 'hausaufgabe' : w.thema ? 'erklaeren' : 'frei') };
+    const w = T.w, ziel = { fach: T.f.id, thema: w.thema && !w.hausaufgabe ? w.thema : '', klausur: T.klausur || '', hausaufgabe: T.hausaufgabe || '', tafel: T.id, versuch: w.versuch || '', modus: w.modus || (T.hausaufgabe ? 'hausaufgabe' : w.thema ? 'erklaeren' : 'frei') };
     // Die Erklärung von Claude kennt er schon: Der Lehrer knüpft daran an und fängt nicht von vorn an
     if (ziel.thema && !w.hausaufgabe) ziel.erklaerung = erklaerungZu(ziel.fach, themenMitStand(ziel.fach, ziel.klausur).find(t => t.titel === ziel.thema) ?? ziel.thema)?.text;
     ziel.aufgaben = zielAufgaben(w, ziel);
@@ -97,9 +97,12 @@ export function richteEin(T, el) {
         zeichneLeiste();
         el.classList.remove('stundelaeuft');
         if (f instanceof ErlaubnisFehler) { if (!T.geht) erlaubnisBlatt('Mikrofon', { art: f.art, nochmal: starte }); } else if (f) meldung(f.message, null, 7000);
+        if (!s.kurz) T.verzeichne?.();
         if (s.lohnt) import('./auswerten.js').then(m => m.werteAus(s.satz(), { nebenbei: T.geht || !!f }));
       },
     } });
+    // Auf einem frischen Whiteboard wird in der ersten Minute nichts gesichert, solange nur der Lehrer etwas tut
+    T.still = !T.eintrag && !w.versuch ? () => s.kurz && !T.brett.seiten.some(x => x.striche?.length || x.bild) : null;
     el.classList.add('stundelaeuft');
     klein = false;
     zeichneLeiste();

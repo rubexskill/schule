@@ -11,6 +11,7 @@ import { frist, tag, kurzesDatum, wannWar } from './zeit.js';
 import { aktionen } from './akt.js';
 import { meldung, formular } from './blatt.js';
 import { bildVon } from './bilder.js';
+import { versteckt } from './runden.js';
 
 const el = $('#tafel');
 export let T = null;            // das offene Whiteboard: { w, fach, pfad, brett, eintrag, … }
@@ -84,7 +85,7 @@ export async function oeffne(w, vorher) {
   const warLeer = T.leer;
   holeTafel(pfad).then(d => { if (T?.pfad === pfad && warLeer && T.leer && d.seiten.length) auf(); });
   const mehr = await import('./lehrer.js').catch(e => (console.error(e), null));
-  if (T?.pfad === pfad) { T.leisteZu = () => leiste(false); T.sichere = sichere; mehr?.richteEin(T, el); }
+  if (T?.pfad === pfad) { T.leisteZu = () => leiste(false); T.sichere = sichere; T.verzeichne = () => { if (!T.eintrag) merke(); }; mehr?.richteEin(T, el); }
 }
 let nr = 0;
 
@@ -117,7 +118,7 @@ let uhr = 0;
 function sichereBald() { T.offen = T.neu = true; T.leer = false; clearTimeout(uhr); uhr = setTimeout(sichere, 600); if (!T.eintrag) merke(); }
 export function sichere() {
   clearTimeout(uhr);
-  if (!T?.offen) return;
+  if (!T?.offen || T.still?.()) return;
   if (T.brett.zeichnet) return void (uhr = setTimeout(sichere, 400));
   T.offen = false;
   // Die Reihenfolge steckt in `nr`, damit sie auch nach dem Mischen zweier Geräte stimmt.
@@ -130,6 +131,7 @@ export function sichere() {
 }
 /** Eintrag im Verzeichnis des Fachs. Nur beim ersten Strich und beim Verlassen, sonst gäbe es ständig neue Commits. */
 function merke() {
+  if (T.still?.()) return;
   const h = T.hausaufgabe && hole(SCHULE).hausaufgaben.find(x => x.id === T.hausaufgabe), da = finde(ordnerPfad(T.f.id), 'tafeln', T.id);
   T.eintrag = speichere(ordnerPfad(T.f.id), 'tafeln', {
     titel: h?.aufgabe || T.w.thema || `Whiteboard vom ${kurzesDatum(tag())}`, ...da, id: T.id, anzahl: T.brett.seiten.length,
@@ -224,6 +226,7 @@ const TUN = {
   async foto() { klappZu(); (await import('./hinzufuegen.js')).alsSeiten(T); },
   name() {
     klappZu();
+    T.still = null;
     if (!T.eintrag) merke();
     formular({ titel: 'Whiteboard', felder: [{ name: 'titel', text: 'Name' }], werte: T.eintrag, speichern: w => { if (!w.titel) return 'Gib einen Namen ein.'; T.eintrag = speichere(ordnerPfad(T.f.id), 'tafeln', { ...finde(ordnerPfad(T.f.id), 'tafeln', T.id), titel: w.titel }); } });
   },
@@ -264,7 +267,7 @@ export function leiste(an) {
   if (!schmal.matches) T.brett.rand(an ? s.offsetWidth : 0);
 }
 function zeichneSeitenleiste() {
-  const D = heuteDran(), boards = hole(ordnerPfad(T.f.id)).tafeln.filter(t => t.id !== T.id).toSorted((a, b) => (b.geaendert ?? '').localeCompare(a.geaendert ?? '')).slice(0, 5);
+  const D = heuteDran(), boards = hole(ordnerPfad(T.f.id)).tafeln.filter(t => t.id !== T.id && !versteckt('t:' + t.id)).toSorted((a, b) => (b.geaendert ?? '').localeCompare(a.geaendert ?? '')).slice(0, 5);
   zeige($('.seitenleiste', el), html`<div class="sliste">
     <button class="szeile" data-akt="geh" data-weg=""><span class="fzeichen">${ICON.haus}</span><b>Startseite</b></button>
     <button class="szeile" data-akt="geh" data-weg="fach=${T.f.id}" style="--f:${T.f.farbe}"><span class="fzeichen">${T.f.icon}</span><b class="eine">${T.f.name}</b>${PFEIL}</button>

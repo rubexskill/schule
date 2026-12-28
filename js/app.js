@@ -82,6 +82,7 @@ const abstuerze = abgebrochen();
 if (abstuerze.some(([k]) => k.startsWith('lesen:'))) (await import('./lesen.js')).nachAbsturz(abstuerze);
 if (abstuerze.length || geraet.hole('auftraege')) setTimeout(() => import('./weiter.js').then(m => m.weiter(abstuerze)).catch(e => console.warn(e)), 700);
 zeichneFuss();
+addEventListener('runden', () => zeichne());
 beiAenderung(pfad => {
   if (jetzt?.fehlt && !liesWeg().fehlt) return void wechsle();      // Link vom Dashboard, Daten kamen erst jetzt an
   if (seite?.dateien?.(pfad, jetzt)) zeichne();

@@ -9,7 +9,7 @@ import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
 const lade = () => { try { return require('playwright'); } catch { return require(path.join(execSync('npm root -g').toString().trim(), 'playwright')); } };
-export const { chromium } = lade();
+export const { chromium, webkit } = lade();
 export const WURZEL = path.resolve(import.meta.dirname, '..');
 const ART = { html: 'text/html', js: 'text/javascript', mjs: 'text/javascript', css: 'text/css', json: 'application/json', png: 'image/png', woff2: 'font/woff2' };
 
@@ -93,7 +93,7 @@ export async function seite(browser, url, { groesse = [1180, 820], dichte = 1, z
   }, { token, schluessel, geraet });
   // Wie vom Home-Bildschirm gestartet: So meldet es Safari, der Bildschirm ist immer im Hochformat angegeben.
   if (app) await s.addInitScript(() => Object.defineProperty(navigator, 'standalone', { get: () => true }));
-  if (rand) await (await k.newCDPSession(s)).send('Emulation.setSafeAreaInsetsOverride', { insets: rand });
+  if (rand && browser.browserType().name() === 'chromium') await (await k.newCDPSession(s)).send('Emulation.setSafeAreaInsetsOverride', { insets: rand });
   if (Object.keys(dokumente).length) {
     // Daten vor dem Start in den Gerätespeicher legen
     await s.goto(url + 'manifest.json');

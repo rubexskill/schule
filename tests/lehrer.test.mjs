@@ -8,6 +8,8 @@ before(async () => { b = await mitMikro(); S = await server(); });
 after(async () => { await b.close(); S.zu(); });
 const liste = [], test = (name, f) => liste.push([name, f]);
 const fertig = async s => { assert.deepEqual(s.fehler, []); await s.context().close(); };
+/** Die Stunde läuft „schon eine Weile“: Unter einer Minute wird nichts gespeichert. */
+const gealtert = s => s.evaluate(() => import('./js/tafel.js').then(({ T }) => { T.stunde.start -= 70e3; }));
 const K = 'k'.repeat(30), GEHEIM = ['GEHEIM-NOTIZ', 'github_pat', 'lernstand', K];
 const seiten = s => s.evaluate(() => import('./js/tafel.js').then(m => m.T.brett.seiten));
 const bis = async (f, was, ms = 6000) => { const t = Date.now(); while (!(await f())) { if (Date.now() - t > ms) throw new Error('Nie eingetreten: ' + was); await new Promise(r => setTimeout(r, 60)); } };
@@ -59,6 +61,7 @@ test('Live-Stunde: sieht, hört, schreibt an; danach Lernstand und Lern-Pool; ni
   const vorher = live.bilder.length;
   await z.stift([[700, 600, .5], [760, 640, .5]]);
   await bis(() => live.bilder.length > vorher, 'neues Bild nach dem Schreiben');
+  await gealtert(s);
   await s.click('[data-l=ende]');
   await s.waitForSelector('.themastand');
   await s.click('text=Nicht gewollt');
@@ -140,6 +143,7 @@ test('Live-Limit: geht ohne Live weiter, ist auch das voll, kommt eine klare Mel
   assert.deepEqual(teile, ['audio/wav', 'image/jpeg']);
   await bis(() => s.evaluate(() => window.gesagt.length === 2), 'Antwort');
   await s.waitForSelector('[data-z=hoert]');
+  await gealtert(s);
   voll = true;
   await s.evaluate(() => import('./js/tafel.js').then(m => { const t = m.T.stunde; if (!t.laeuft) t.frageErsatz(null, 'x'); }));
   await s.waitForSelector('.lehrerknopf');

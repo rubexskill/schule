@@ -3,6 +3,7 @@ import { $, html, roh, zeige, ICON, neueId, mehrzahl } from './hilfe.js';
 import { hole, ordnerPfad, probenPfad, tafelPfad, SCHULE, oeffne as ausGeraet } from './speicher.js';
 import { fach as holeFach } from './faecher.js';
 import { themenMitStand, vorbereitung, werteEin } from './vorbereitung.js';
+import { rundenKarte, versteckt } from './runden.js';
 import { proben, probe, aufgaben, waehle, punkteVon, zeitFuer, bereiteVor, versuche, versuch, setzeVersuch, korrigiere, standAus, probenVerdacht, markiere, keineProbe } from './proben.js';
 import { schreibeSeiten, leseSeiten } from './probeseiten.js';
 import { ladeKatex, absaetze, zeile, passeEin } from './satz.js';
@@ -24,6 +25,7 @@ let katex = false;
 export const dateien = (p, w) => [ordnerPfad(w.fach), probenPfad(w.fach), SCHULE].includes(p);
 export function betritt() { katex = !!globalThis.katex; if (!katex) ladeKatex().catch(() => {}).finally(() => { katex = true; neu(); }); }
 
+const offeneVersuche = (fach, id) => versuche(fach, id).filter(v => !versteckt('v:' + v.id));
 const laeuft = new Map();                  // id → was gerade passiert
 export const probenStand = id => laeuft.get(id) ?? '';
 const text = t => roh(`<div class="etext">${absaetze(String(t ?? ''))}</div>`), kurz = t => roh(zeile(String(t ?? '')));
@@ -43,7 +45,7 @@ export function zeichne(el, w) {
   const f = holeFach(w.fach), { p, A, v, id } = lage(w), seite = (titel, sub, inhalt, rechts = '') => { zeige(el, html`<div class="fachseite pseite" style="--f:${f.farbe}">${seitenkopf(titel, sub, rechts)}${inhalt}</div>`); for (const t of el.querySelectorAll('.etext')) passeEin(t, .8); };
   if (!p) return seite('Probeklausur', f.name, html`<p class="leer"><b>Diese Klausur ist nicht mehr markiert</b>Markier sie im Ordner noch einmal.</p>`);
   if (w.versuch) return seite('Ergebnis', p.titel, v ? ergebnis(v, p) : html`<p class="leer"><b>Diesen Versuch gibt es nicht mehr.</b></p>`);
-  const mehr = html`<button class="rund gross" data-akt="probeMehr" aria-label="Mehr">${ICON.mehr}</button>`, was = probenStand(id), V = versuche(f.id, id), lauf = V.find(x => x.stand === 'laeuft');
+  const mehr = html`<button class="rund gross" data-akt="probeMehr" aria-label="Mehr">${ICON.mehr}</button>`, was = probenStand(id), V = offeneVersuche(f.id, id), lauf = V.find(x => x.stand === 'laeuft');
   const anders = p.fertig && p.fertig.quelle?.seiten && p.fertig.quelle.seiten.join() !== p.seiten.join();
   if (!p.fertig || !katex && p.fertig && !globalThis.katex) return seite(p.titel, f.name, p.fertig ? '' : html`<section class="karte"><b>Die Aufgaben sind noch nicht herausgelöst</b><p class="hinweis">Claude macht das beim nächsten Lauf des geplanten Auftrags mit und vergleicht jede Aufgabe mit deiner Themenliste. Oder du nimmst jetzt eine Gemini-Anfrage dafür.</p>${was ? html`<p class="rechnet klein"><i></i>${was}</p>` : html`<button class="knopf blau" data-akt="probeVorbereiten">Jetzt vorbereiten</button>`}</section>
     <button class="karte markerzeile" data-akt="probeBlatt" data-seite="${p.seiten[0]}"><span class="links"><b>${p.e?.titel || 'Blatt'}</b><small>Seite ${schreibeSeiten(p.seiten)}${p.loesung?.length ? ` · Lösung auf Seite ${schreibeSeiten(p.loesung)}` : ''}</small></span>${ICON.rechts}</button>`, mehr);
@@ -51,7 +53,10 @@ export function zeichne(el, w) {
   seite(p.titel, f.name, html`<section class="karte pstart"><div class="pzahlen"><span><b class="ziffern">${da.length}</b><small>${da.length === 1 ? 'Aufgabe' : 'Aufgaben'}</small></span>${P ? html`<span><b class="ziffern">${punkte(P)}</b><small>Punkte</small></span>` : ''}<span><b class="ziffern">${zeit}</b><small>Minuten</small></span></div>
       <button class="knopf blau los" data-akt="${lauf ? 'probeFort' : 'probeSchreiben'}" ${da.length ? '' : 'disabled'}>${ICON.stift}<span class="eine">${lauf ? 'Weiterschreiben' : 'Probeklausur schreiben'}</span></button>
       ${anders ? html`<p class="hinweis">Du hast die Seiten geändert. <button class="textknopf" data-akt="probeVorbereiten">Aufgaben neu herauslösen</button></p>` : ''}${was ? html`<p class="rechnet klein"><i></i>${was}</p>` : ''}</section>
-    ${V.some(x => x.stand !== 'laeuft') ? html`<section class="karte"><span class="titel">Geschrieben</span><div class="zeilen">${V.filter(x => x.stand !== 'laeuft').slice(0, 6).map(x => html`<button class="zeile" data-akt="geh" data-weg="${probenWeg(f.id, id, w.klausur, w.art, x.id)}"><span class="ztext"><b>${kurzesDatum((x.start ?? '').slice(0, 10))}</b><small>${x.gebraucht ? `${Math.max(1, Math.round(x.gebraucht / 60))} Min` : ''}</small></span><span class="ppunkte">${x.ergebnis ? `${punkte(x.ergebnis.punkte)} / ${punkte(x.ergebnis.von)}` : 'nicht korrigiert'}</span>${ICON.rechts}</button>`)}</div></section>` : ''}
+    ${V.length ? rundenKarte({ name: 'versuche', fach: f.id, titel: 'Versuche', rows: V.map(x => ({ key: 'v:' + x.id,
+      weg: x.stand === 'laeuft' ? tafelWeg({ fach: f.id, k: w.klausur }, x.tafel, `&thema=${encodeURIComponent(p.titel)}&versuch=${x.id}`) : probenWeg(f.id, id, w.klausur, w.art, x.id),
+      titel: kurzesDatum((x.start ?? '').slice(0, 10)), unter: x.stand === 'laeuft' ? 'Noch nicht abgegeben' : x.gebraucht ? `${Math.max(1, Math.round(x.gebraucht / 60))} Min` : 'Abgegeben',
+      rechts: x.stand === 'laeuft' ? '' : html`<span class="ppunkte">${x.ergebnis ? `${punkte(x.ergebnis.punkte)} / ${punkte(x.ergebnis.von)}` : 'nicht korrigiert'}</span>` })) }) : ''}
     <h2 class="ab">Aufgaben</h2>${da.map(a => aufgabeKarte(a))}
     ${weg.length ? html`<h2 class="ab">Nicht dabei</h2><p class="hinweis">${weg.every(a => a.art === 'nein') ? 'Gehören nicht zu deinem aktuellen Stoff.' : 'Nicht dein Stoff oder von dir weggelassen.'} Du kannst sie trotzdem dazunehmen.</p>${weg.map(a => aufgabeKarte(a))}` : ''}`, mehr);
 }
@@ -114,11 +119,11 @@ Object.assign(aktionen, {
       geh(tafelWeg({ fach, k }, tafel, `&thema=${encodeURIComponent(p.titel)}&versuch=${vid}`));
     });
   },
-  probeFort() { const { fach, id, k, p } = lage(), v = versuche(fach, id).find(x => x.stand === 'laeuft'); if (v) geh(tafelWeg({ fach, k }, v.tafel, `&thema=${encodeURIComponent(p.titel)}&versuch=${v.id}`)); },
+  probeFort() { const { fach, id, k, p } = lage(), v = offeneVersuche(fach, id).find(x => x.stand === 'laeuft'); if (v) geh(tafelWeg({ fach, k }, v.tafel, `&thema=${encodeURIComponent(p.titel)}&versuch=${v.id}`)); },
   probeAnsehen() { const { fach, k, v } = lage(); geh(tafelWeg({ fach, k }, v.tafel, `&versuch=${v.id}`)); },
   probeLehrer() { const { fach, k, v } = lage(); if (!ohneSchluessel()) geh(tafelWeg({ fach, k }, v.tafel, `&versuch=${v.id}&modus=probe&session`)); },
   probeStand() {
-    const { fach, k, v } = lage(), s = werteEin(fach, k, standAus(v));
+    const { fach, k, v } = lage(), s = werteEin(fach, k, standAus(v), { id: 'probe-' + v.id, versuch: v.id, tafel: v.tafel, zeit: v.abgegeben ?? v.start });
     setzeVersuch(fach, v.id, { uebernommen: true });
     meldung(s ? `Lernstand ${s[1]} %` : vorbereitung(fach, k) ? 'Lernstand übernommen ✓' : 'Dafür brauchst du erst eine Themenliste.');
   },
@@ -175,7 +180,7 @@ export function probenKarte(fach, k, art) {
   const P = proben(fach), T = themenMitStand(fach, k);
   if (!P.length) return '';
   return html`<section class="karte"><span class="titel">Probeklausuren</span><div class="zeilen">${P.map(p => {
-    const A = aufgaben(fach, p.id, T), da = A.filter(a => a.gilt), V = versuche(fach, p.id), l = V.find(x => x.ergebnis);
+    const A = aufgaben(fach, p.id, T), da = A.filter(a => a.gilt), V = offeneVersuche(fach, p.id), l = V.find(x => x.ergebnis);
     return html`<button class="zeile pzeile" data-akt="geh" data-weg="${probenWeg(fach, p.id, k, art)}"><span class="ztext"><b>${p.titel}</b><small>${probenStand(p.id) ? 'Wird vorbereitet …' : !p.fertig ? 'Aufgaben noch nicht herausgelöst' : `${da.length === A.length ? mehrzahl(A.length, 'Aufgabe', 'Aufgaben') : `${da.length} von ${A.length} Aufgaben passen`} · ${zeitFuer(p.fertig, da)} Min`}</small></span>${V.some(x => x.stand === 'laeuft') ? html`<span class="ppunkte">läuft</span>` : l ? html`<span class="ppunkte">${punkte(l.ergebnis.punkte)} / ${punkte(l.ergebnis.von)}</span>` : ''}${ICON.rechts}</button>`;
   })}</div></section>`;
 }
