@@ -16,7 +16,37 @@ Zum Weitermachen reicht: „mach weiter“. Dann `GESCHMACK.md` und diese Datei 
 - **Version 10 – nach der ersten echten Stunde:** Handschrift, Quellen, Themenliste. Siehe „Was in Version 10 anders ist“.
 - **Version 11:** Zahlen als Zahl lesen, alte Themenliste neu erzeugen.
 - **Version 12:** Lehrer führt selbst, Stimme, Whiteboard, Erklärungen von Claude, Probeklausuren. Siehe „Was in Version 12 anders ist“.
-- **Version 13:** Politur, damit sich alles wie eine echte App anfühlt. Siehe gleich hier drunter.
+- **Version 13:** Politur, damit sich alles wie eine echte App anfühlt. Siehe weiter unten.
+- **Version 14:** Mikrofon und Kamera nach dem Ablehnen neu erlauben, nichts hängt mehr. Siehe gleich hier drunter.
+
+## Politur 2, erster Teil (Version 14, nach `zentrale/auftraege/politur-2.md`)
+**Bekannte Fehler**
+- **Mikrofon nach „Nicht erlauben“:** Die App fragte erst, nachdem sie etwas nachgeladen hatte. iOS wertet das nicht mehr als Antippen und lehnt dann stumm ab. Jetzt fragt sie direkt im Antippen (`js/mikro.js`). Wurde abgelehnt, kommt ein Fenster mit „Nochmal fragen“ und den genauen Schritten. Gilt für Lehrer, Themen und Vokabeln.
+- **Kamera:** Ob sie gesperrt ist, verrät iOS der App nicht. Kommt kein Foto, gibt es den Hinweis „Kamera geht nicht?“ mit den Schritten.
+- **Hängende Anzeigen:** Zeitlimit und Ausweg für Mikrofon-Frage (60 s), Spracherkennung (20 s), Abgleich (30 s, große Dateien 3 min), Gemini (3 min), Schlüsseltest (20 s), Gerätespeicher (5 s, ein zweiter Versuch).
+- **Mikrofon ohne Tastatur:** Den Tagesplan gibt es nur im Dashboard. Beim Themen-Mikrofon hier war es ähnlich: Die Tastatur geht jetzt nicht mehr von selbst auf und beim Sprechen zu.
+- **„Gute Nacht“:** Die Schul-App hat keine Begrüßung, nichts zu tun.
+
+**Selbst gefunden und behoben**
+- Doppelt auf „Fertig“ getippt: Der zweite Tipp traf die Seite darunter.
+- Schnell hin und her gewechselt: Das Whiteboard blieb über einer anderen Seite offen.
+- Trennt iOS den Gerätespeicher im Hintergrund, wurde danach nichts mehr gesichert.
+- Antwortete der Gerätespeicher beim Start nicht, blieb die App leer.
+- Auswertung einer Stunde zugemacht, bevor sie fertig war: Das Ergebnis war weg.
+- Vokabelfoto abgebrochen: Die Anfrage lief trotzdem weiter.
+- Schlüssel entfernen ging sofort und ohne Rückweg, jetzt mit „Rückgängig“.
+
+**Noch offen:** Das große Durchtesten aller Abläufe (Rubens Wunsch: später). Bilder aller Ansichten und Ruckeln sind für Version 14 nicht neu geprüft.
+
+**Quellen (28.12.2026):** WebKit-Fehler [327237](https://bugs.webkit.org/show_bug.cgi?id=327237): Apps vom Home-Bildschirm behalten die Antwort nur, bis sie zugehen, und haben keinen eigenen Eintrag in den Einstellungen. [Apple: Safari-Einstellungen](https://support.apple.com/de-de/guide/iphone/iphb01fc3c85/ios). Dass iOS nur im Antippen erneut fragt, stammt aus Entwicklerberichten und ist hier nur nachgestellt.
+
+Neue Testreihen: `tests/erlaubnis.test.mjs`, `tests/streng.test.mjs`. Alles in Chromium mit nachgestelltem iOS-Verhalten, nicht auf einem echten Gerät.
+
+## Version 14 prüfen (höchstens 1 Live-Anfrage)
+1. App ganz schließen und öffnen, bis unten „Version 14“ steht.
+2. **iPad:** Whiteboard → Lehrer → „Nicht erlauben“. Dann „Nochmal fragen“ → „Erlauben“. Die Stunde muss starten.
+3. **iPhone:** dasselbe bei Arbeit → Themen → „Ändern“ → Mikrofon. Die Tastatur darf dabei nicht aufgehen.
+4. **iPhone:** Arbeitsblatt fotografieren → Kamera ablehnen oder abbrechen → „Kamera geht nicht?“ zeigt die Schritte.
 
 ## Politur (Version 13)
 Geprüft auf iPad 11 und 13 (quer und hoch), iPhone 15 (hoch und quer) und iPhone SE, jeweils als App vom Home-Bildschirm mit echten Rändern und nachgebauter Tastatur.

@@ -87,7 +87,7 @@ const hoerer = new Set();
 export const beiAenderung = f => { hoerer.add(f); return () => hoerer.delete(f); };
 
 const sichere = pfad => dokumente.setze(pfad, { stand: stand.get(pfad), basis: basis.get(pfad) ?? null, sha: shas.get(pfad) ?? null })
-  .catch(e => { console.warn('Speichern im Gerät fehlgeschlagen', pfad, e); dispatchEvent(new CustomEvent('speicherfehler', { detail: e })); });
+  .catch(e => { console.warn('Speichern im Gerät fehlgeschlagen', pfad, e); globalThis.dispatchEvent?.(new CustomEvent('speicherfehler', { detail: e })); });
 function gemeldet(pfad, quelle = 'hier') { sichere(pfad); for (const f of [...hoerer]) f(pfad, quelle); }
 
 function nimm(pfad, d) {

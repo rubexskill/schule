@@ -34,6 +34,11 @@ Jeder Agent liest diese Datei zuerst, danach `FORTSCHRITT.md`. Vorbild für alle
 - Pakete nur, wenn seriös und nötig. Alles in `LIZENZEN.md` und `FORTSCHRITT.md` eintragen.
 - Mit Ruben: Deutsch, kurz, direkt. Anleitungen Schritt für Schritt.
 
+## Erlaubnis und Warten
+- Mikrofon immer direkt im Antippen anfragen (`bitteUm` in `js/mikro.js`), nie nach einem `await`. Sonst fragt iOS nach einem Nein nicht wieder.
+- Jedes Warten hat ein Zeitlimit und einen Ausweg mit verständlicher Meldung.
+- Doppelt getippt ist einmal gemeint.
+
 ## Sicherheit
 - Dieses Repo ist **öffentlich**: keine Schulsachen, Noten, Termine, Schlüssel, auch nicht als Beispiel oder Bild. Tests benutzen nur `tests/platzhalter.mjs`.
 - Schulsachen liegen nur im Gerät und privat in `zentrale/schule-daten/`. Schlüssel nur im `localStorage` des Geräts.
