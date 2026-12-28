@@ -69,7 +69,7 @@ svg{display:block}
 .kreis{width:1.5rem;height:1.5rem;border-radius:99px;border:2px solid rgba(255,255,255,.28);display:grid;place-items:center;flex:none;transition:background .2s,border-color .2s}
 .kreis svg{width:.875rem;height:.875rem;opacity:0;transform:scale(.4);transition:transform .3s var(--weich),opacity .15s;color:#06260F}
 [aria-pressed=true]>.kreis,.kreis.an{background:var(--gruen);border-color:var(--gruen)}[aria-pressed=true]>.kreis svg,.kreis.an svg{opacity:1;transform:none}
-.balken{height:.25rem;border-radius:9px;background:rgba(255,255,255,.12);overflow:hidden;display:block}
+.balken{contain:layout paint;height:.25rem;border-radius:9px;background:rgba(255,255,255,.12);overflow:hidden;display:block}
 .balken i{display:block;height:100%;border-radius:9px;background:var(--f,var(--blau));transition:width .6s var(--weich)}
 .fzeichen{width:2.625rem;height:2.625rem;border-radius:.8125rem;display:grid;place-items:center;background:color-mix(in srgb,var(--f,#0A84FF) 22%,transparent);color:var(--f,#0A84FF);flex:none}
 .fzeichen svg{width:1.5rem;height:1.5rem}
@@ -120,8 +120,8 @@ svg{display:block}
 .schluesselform{display:flex;flex-direction:column;gap:12px}.schluesselform .knopf{flex:none!important}.hinweis.fehler{color:#FF6961!important}
 
 /* ── Blätter (Fenster) ──────────────────────────────── */
-.schleier{position:fixed;inset:0 0 auto;height:var(--hoehe);z-index:50;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:end center;padding:calc(var(--oben) + .75rem) 0 var(--tasten,0px);overflow:hidden;overflow:clip}
-.dunkel{position:absolute;inset:0;background:rgba(0,0,0,.5);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);animation:ein .32s}
+.schleier{position:fixed;inset:0 0 auto;height:var(--hoehe);z-index:50;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:end center;padding:calc(var(--oben) + .75rem) env(safe-area-inset-right,0px) var(--tasten,0px) env(safe-area-inset-left,0px);overflow:hidden;overflow:clip}
+.dunkel{position:absolute;inset:0;background:rgba(0,0,0,.6);will-change:opacity;animation:ein .32s}
 @keyframes ein{from{opacity:0}}@keyframes aus{to{opacity:0}}
 /* Fenster wie in iOS: gleitet von unten hoch, oben rund, mit Griff */
 .blatt{--grund:#1C1C1E;position:relative;background:var(--grund);border-radius:1.625rem 1.625rem 0 0;width:min(36rem,100%);max-height:100%;display:flex;flex-direction:column;box-shadow:0 0 0 1px rgba(255,255,255,.07),0 -.5rem 3rem rgba(0,0,0,.45);animation:hoch .5s cubic-bezier(.32,.72,0,1);font-size:17px}
@@ -129,7 +129,7 @@ svg{display:block}
 .blatt.voll{--grund:#0E0E11;width:100%;height:100%}
 .blatt.gezogen{will-change:transform}
 .geht{pointer-events:none}.geht .dunkel{animation:aus .26s forwards}.geht .blatt{animation:runter .28s cubic-bezier(.4,0,.7,.6) forwards}
-@keyframes hoch{from{transform:translate3d(0,100%,0)}}@keyframes runter{from{transform:translate3d(0,var(--ab,0px),0)}to{transform:translate3d(0,100%,0)}}
+@keyframes hoch{from{transform:translate3d(0,100%,0)}}@keyframes runter{from{transform:translate3d(0,var(--ab,0px),0)}to{transform:translate3d(0,calc(100% + var(--tasten,0px)),0)}}
 .blattkopf{position:relative;display:grid;grid-template-columns:minmax(max-content,1fr) minmax(0,auto) minmax(max-content,1fr);align-items:center;gap:8px;padding:14px 8px 4px;flex:none;touch-action:none;cursor:grab}
 .blattkopf::before{content:"";position:absolute;top:6px;left:50%;width:36px;height:5px;margin-left:-18px;border-radius:9px;background:rgba(235,235,245,.3)}
 .blattkopf h2{font-size:17px;font-weight:600;letter-spacing:-.01em;text-align:center}
@@ -139,7 +139,7 @@ svg{display:block}
 .blattkopf button svg{width:22px;height:22px}
 .rund{width:44px;height:44px;border-radius:99px;display:grid;place-items:center;background:rgba(255,255,255,.09);flex:none}
 .rund svg{width:18px;height:18px}
-.blattinhalt{padding:10px 16px max(20px,calc(var(--unten) + 12px));overflow-y:auto;touch-action:pan-y;flex:1;min-height:0;display:flex;flex-direction:column;gap:14px}
+.blattinhalt{scroll-padding:.875rem 0;padding:10px 16px max(20px,calc(var(--unten) + 12px));overflow-y:auto;touch-action:pan-y;flex:1;min-height:0;display:flex;flex-direction:column;gap:14px}
 .blatt .hinweis{color:var(--grau2);font-size:14px;line-height:1.5}
 .blatt h3{font-size:13px;font-weight:600;color:var(--grau);margin-top:6px}
 .gruppe{background:var(--karte2);border-radius:16px;overflow:hidden;flex:none}
@@ -190,10 +190,10 @@ textarea.eingabe{resize:none;line-height:1.4;min-height:96px}
 .anlegen{display:flex;gap:10px;flex:none}
 .anlegen .eingabe{flex:1}
 
-.menue{position:fixed;z-index:70;background:rgba(44,44,46,.96);-webkit-backdrop-filter:blur(1.875rem);backdrop-filter:blur(1.875rem);border:1px solid rgba(255,255,255,.1);border-radius:16px;min-width:230px;overflow:hidden;box-shadow:0 1.25rem 3.75rem rgba(0,0,0,.6);animation:menue .22s var(--weich);transform-origin:top left}
+.menue{position:fixed;z-index:70;max-width:min(22rem,calc(100vw - 1rem));max-height:calc(var(--hoehe) - var(--oben) - var(--unten) - 1rem);overflow-y:auto!important;overscroll-behavior:contain;scrollbar-width:none;touch-action:pan-y;background:#2C2C2E;border:1px solid rgba(255,255,255,.1);border-radius:16px;min-width:230px;overflow:hidden;box-shadow:0 1.25rem 3.75rem rgba(0,0,0,.6);animation:menue .22s var(--weich);transform-origin:top left}
 @keyframes menue{from{transform:scale(.85);opacity:0}}
-.menue p{padding:11px 16px;color:var(--grau);font-size:13px;border-bottom:1px solid rgba(255,255,255,.08);max-width:280px}
-.menue button{display:block;width:100%;padding:0 16px;min-height:46px;font-size:16px}
+.menue p{padding:11px 16px;color:var(--grau);font-size:13px;border-bottom:1px solid rgba(255,255,255,.08)}
+.menue button{display:block;width:100%;padding:.6875rem 1rem;min-height:46px;font-size:16px;line-height:1.35;overflow-wrap:break-word}
 .menue button+button{border-top:1px solid rgba(255,255,255,.08)}
 .menue button.rot{color:#FF6961}
 .menuefang{position:fixed;inset:0;z-index:69}
@@ -236,6 +236,7 @@ textarea.eingabe{resize:none;line-height:1.4;min-height:96px}
 .markerzeile .links{flex:1}.markerzeile b{display:block;font-weight:600;font-size:.9375rem}.markerzeile small{color:var(--grau2);font-size:var(--t13)}
 .suche{flex:none;min-height:2.75rem;padding:.5rem 1rem}
 .ab{font-size:1.25rem;font-weight:700;letter-spacing:-.01em;margin-top:.375rem}
+.durch{display:contents}
 .blaetter{display:grid;grid-template-columns:repeat(auto-fill,minmax(17rem,1fr));gap:.75rem}
 .blaetter.alt{opacity:.72}
 .ordnerseite{align-content:start;flex:0 0 auto!important}
@@ -278,7 +279,7 @@ textarea.eingabe{resize:none;line-height:1.4;min-height:96px}
 .vknoepfe{display:flex;flex-wrap:wrap;gap:.75rem}.vknoepfe .knopf{flex:1 1 14rem}
 .grossknopf.laedt{animation:puls .9s infinite alternate}
 .themazeile{padding:4px 12px 4px 6px!important;gap:4px!important}.themazeile textarea{flex:1;min-width:0;min-height:44px;padding:10px 0;line-height:24px;resize:none;overflow:hidden;border:0;background:none;font-size:17px;outline:none;-webkit-appearance:none;appearance:none;caret-color:var(--blau)}
-.themazeile .haken{flex:none}.themazeile .haken[aria-pressed=false]~*{opacity:.45}
+.themazeile .haken{flex:none;margin:0 0 0 -.125rem}.themazeile .haken[aria-pressed=false]~*{opacity:.45}
 @media (max-width:699.9px){.vknoepfe .knopf{flex:1 1 100%}}
 
 /* ── Vokabeltrainer ─────────────────────────────────── */
@@ -289,11 +290,11 @@ textarea.eingabe{resize:none;line-height:1.4;min-height:96px}
 .wortkarte span{font-size:24px;line-height:1.25;min-height:1.25em;color:#8FC7FF;overflow-wrap:break-word;max-width:100%}.wortkarte em{font-style:normal;font-size:15px;min-height:1.4em;color:var(--grau2)}
 .wortkarte[data-u=gut]{background:rgba(48,209,88,.18)}.wortkarte[data-u=gut] em{color:#5EE07F}.wortkarte[data-u=schlecht]{background:rgba(255,69,58,.16)}
 .tippzeile[hidden]{display:none}.tippzeile .eingabe{text-align:center;font-size:20px}
-.vwahl{display:flex;flex-direction:column;gap:8px}.vwahl .auswahl{display:grid;grid-template-columns:repeat(3,1fr)}.vwahl .auswahl button{padding:0 6px;font-size:15px}
+.vwahl{display:flex;flex-direction:column;gap:8px}.vwahl .auswahl{display:grid;grid-template-columns:repeat(3,1fr)}.vwahl .auswahl button{padding:0 6px;font-size:15px;text-align:center}
 .paar input{text-overflow:ellipsis}
 @media (max-width:699.9px){.paar input{font-size:16px}}
 /* Mit offener Tastatur muss alles darüber passen: Die Richtung stellt man ohne Tastatur um. */
-@media (any-pointer:coarse){.abfrage:has([data-feld]:focus) [data-richtung]{display:none}.abfrage:has([data-feld]:focus) .wortkarte{min-height:9.5rem;padding:14px 16px}}
+
 .geschafft{text-align:center;padding:28px 0 20px}.geschafft b{font-size:40px;font-weight:700;letter-spacing:-.02em}.geschafft p{color:var(--grau);font-size:17px;margin-top:4px}
 
 /* ── Blatt ansehen, mit markierter Stelle ───────────── */
@@ -324,8 +325,8 @@ textarea.eingabe{resize:none;line-height:1.4;min-height:96px}
 .blatt.vergleich .blattinhalt{overflow:hidden;gap:.625rem}
 .vspalten{flex:1;min-height:0;display:flex;gap:1.125rem}
 .vliste{flex:1;min-width:0;display:flex;flex-direction:column;gap:.75rem}
-.vergleich .vliste{overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:none;padding-bottom:max(.75rem,var(--unten))}.vergleich .vliste>*{flex:none}
-.vblatt{flex:1.15;background:rgba(255,255,255,.05);border-radius:1rem;overflow:hidden}
+.vergleich .vliste{padding:3px 3px 0;margin:-3px -3px 0;scroll-padding:.875rem 0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:none;padding-bottom:max(.75rem,var(--unten))}.vergleich .vliste>*{flex:none}
+.vblatt{flex:1.15;background:rgba(255,255,255,.05);border-radius:1rem;overflow:hidden}.vblatt .aflaeche{margin-bottom:.625rem;padding-bottom:0;border-radius:.625rem}
 .blatt .sichtwahl{display:none;flex:none}
 .zurliste{min-height:2.5rem;font-size:.875rem;margin-right:.25rem}.zurliste[hidden]{display:none}
 .karte.abgleich{gap:.375rem}.abgleich>b{line-height:1.35}.abgleich>small{color:var(--grau2);line-height:1.45}.abgleich .zweiknoepfe{margin-top:.5rem}.listenknoepfe{margin-top:.5rem;flex-wrap:wrap}.listenknoepfe .knopf{flex:1 1 11rem}
@@ -339,7 +340,7 @@ textarea.eingabe{resize:none;line-height:1.4;min-height:96px}
 
 /* ── Erklärungen von Claude ─────────────────────────── */
 .quellknopf.erkl{background:color-mix(in srgb,var(--f) 24%,transparent);color:color-mix(in srgb,var(--f) 55%,#fff)}
-.eseite{max-width:70rem;width:100%;margin:0 auto;gap:.75rem}
+.eseite{max-width:61.5rem;width:100%;margin:0 auto;gap:.75rem}
 .eplatz{height:60vh}
 .espalten{display:flex;gap:2.5rem;align-items:flex-start;justify-content:center}
 .everz{position:sticky;top:.5rem;flex:0 0 13rem;display:flex;flex-direction:column;max-height:calc(var(--hoehe) - 12rem);overflow-y:auto;scrollbar-width:none;touch-action:pan-y;overscroll-behavior:none;margin-top:.25rem}
@@ -360,6 +361,7 @@ textarea.eingabe{resize:none;line-height:1.4;min-height:96px}
 .etext ul,.etext ol,.lzettel ul,.lzettel ol{margin-bottom:0;padding-left:1.45em}.etext li+li{margin-top:.4em}.etext li::marker{color:var(--l1);font-weight:600}
 .etext hr{border:0;border-top:1px solid rgba(255,255,255,.1);margin:1.8em 0}
 .etext code{font:500 .9em/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:rgba(255,255,255,.09);border-radius:.35em;padding:.1em .35em}
+.etext .scode.bricht{white-space:pre-wrap;overflow-wrap:break-word}.etext .scode.bricht code{display:block}
 .etext .scode code{background:none;padding:0;font:inherit}
 .etext .scode,.lzettel .scode{overflow:auto hidden;touch-action:pan-x pan-y;scrollbar-width:none;background:#15161A;border:1px solid rgba(255,255,255,.07)}
 .etext .stabelle,.lzettel .stabelle{overflow:auto hidden;touch-action:pan-x pan-y;scrollbar-width:none}.etext .stabelle{font-size:calc(.94em*var(--k,1))}
@@ -382,7 +384,7 @@ textarea.eingabe{resize:none;line-height:1.4;min-height:96px}
 .eleiste{position:sticky;bottom:.25rem;display:flex;justify-content:center;pointer-events:none;margin-top:.5rem;z-index:5}
 .eleiste>.schwebt{position:static;pointer-events:auto;display:flex;gap:.5rem;padding:.4375rem;border-radius:99px;background:rgba(44,44,46,.94);border:1px solid rgba(255,255,255,.1);box-shadow:0 .5rem 1.75rem rgba(0,0,0,.45);max-width:100%}
 .eleiste .knopf{min-width:0;padding:0 1.125rem}
-@media (max-width:999.9px){.everz{display:none}.espalten{display:block}.ehaupt{margin:0 auto}}
+@media (max-width:999.9px){.eseite{max-width:46rem}.everz{display:none}.espalten{display:block}.ehaupt{margin:0 auto}}
 @media (max-width:699.9px){.etext h2{font-size:1.375rem}.eleiste .knopf{padding:0 .875rem;font-size:.875rem}.eseite .fachkopf h1,.pseite .fachkopf h1{font-size:1.375rem;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}}
 
 /* ── Probeklausuren ─────────────────────────────────── */
@@ -398,3 +400,15 @@ textarea.eingabe{resize:none;line-height:1.4;min-height:96px}
 .textknopf{color:#7DBDFF;font:inherit;font-weight:600;min-height:2.75rem}
 .rechnet.klein{display:flex;align-items:center;gap:.75rem;padding:.25rem 0;color:var(--grau2);font-size:.9375rem;line-height:1.35;text-align:left}.rechnet.klein i{flex:none;margin:0;width:1.375rem;height:1.375rem}
 .tlzeile{display:flex;gap:.5rem;margin:-.5rem 0 .375rem}.tlzeile .tlknopf{flex:1;margin:0}
+
+/* ── Tastatur offen: Nur was man zum Tippen braucht, dicht darüber ── */
+.tippt .blattinhalt{padding-bottom:.875rem}.tippt .vergleich .vliste{padding-bottom:.125rem}
+.tippt .abfrage .vwahl{display:none}.tippt .blatt.abfrage .wortkarte.wortkarte{min-height:6.25rem;padding:.875rem 1rem;gap:.375rem}.tippt .abfrage .wortkarte span:empty{display:none}
+@media (max-height:900px){.tippt .sichtwahl{display:none!important}.tippt .abfrage .wortkarte em:empty{display:none}}
+@media (max-height:520px){
+  .schleier{padding-top:calc(var(--oben) + .375rem)}.blattkopf{padding-top:.5rem}
+  .tippt .abfrage .vstand{display:none}.tippt .blatt.abfrage .wortkarte.wortkarte{min-height:0;padding:.5rem 1rem;gap:0}.tippt .abfrage .wortkarte b{font-size:1.25rem}.tippt .abfrage .blattinhalt{gap:.5rem;padding-top:0}
+}
+/* Rollt etwas unter die Statusleiste, bleiben Uhr und Akku lesbar. */
+#app::before{content:"";position:fixed;z-index:6;inset:0 0 auto;height:calc(var(--oben) + .75rem);background:linear-gradient(#0B0B0D 55%,rgba(11,11,13,0));pointer-events:none;opacity:0;transition:opacity .2s}
+#app.gerollt::before{opacity:.94}

@@ -43,19 +43,23 @@ export function zeichne(el, w) {
   const bilder = offeneBilder(f.id), anfragen = Math.ceil(bilder / BUENDEL);
   const frage = verdacht(f.id);
   const neu = E.filter(e => !L || (e.datum ?? '') > L), alt = E.filter(e => L && (e.datum ?? '') <= L);
-  zeige(el, html`<div class="fachseite ordnerseite" style="--f:${f.farbe}">${seitenkopf('Ordner', f.name)}
+  // Kopf, Suchfeld und Liste getrennt: Beim Tippen ändert sich nur die Liste. Das Feld bleibt, sonst zuckt die Tastatur bei jedem Buchstaben.
+  zeige(el, html`<div class="fachseite ordnerseite" style="--f:${f.farbe}">${seitenkopf('Ordner', f.name)}<div class="durch" data-teil="oben"></div>
+    ${alle.length > 6 ? html`<input class="eingabe suche" type="search" placeholder="Im Ordner suchen" aria-label="Im Ordner suchen" autocomplete="off" enterkeyhint="search">` : ''}<div class="durch" data-teil="liste"></div></div>`);
+  zeige($('[data-teil=oben]', el), html`
     <div class="ordnerknoepfe"><button class="knopf blau" data-akt="blattDazu" data-fach="${f.id}" data-kamera="1">${ICON.kamera} Foto</button><button class="knopf zweit" data-akt="blattDazu" data-fach="${f.id}">${ICON.datei} Datei</button>${kannOrdner ? html`<button class="knopf zweit" data-akt="blattDazu" data-fach="${f.id}" data-ordner="1">${ICON.ordner} Ordner</button>` : ''}<button class="knopf zweit" data-akt="aufnahme" data-fach="${f.id}">${ICON.welle} Aufnahme</button></div>
     <button class="karte markerzeile" data-akt="marker" data-fach="${f.id}"><span class="links"><b>${L ? `Letzte Arbeit: ${kurzesDatum(L)}` : 'Wann war die letzte Arbeit?'}</b><small>${L ? 'Alles danach zählt für die nächste.' : 'Dann weiß der Lehrer, welcher Stoff neu ist.'}</small></span>${PFEIL}</button>
     ${frage ? html`<section class="karte bilderkarte"><span class="links"><b>Ist das eure Themenliste?</b><small>„${frage.e.titel || 'Blatt'}“${(frage.e.seiten ?? 1) > 1 ? `, Seite ${frage.seiten.join(' und ')}` : ''}. Dann gelten für die nächste Arbeit genau diese Themen.</small></span><button class="knopf zweit" data-akt="themenblattFrage" data-fach="${f.id}">Ansehen</button></section>` : ''}
     ${frageKarte(f.id)}
-    ${bilder ? html`<section class="karte bilderkarte"><span class="links"><b>${mehrzahl(bilder, 'Bildseite', 'Bildseiten')} noch nicht gelesen</b><small>${hatSchluessel() ? `Fotos, Scans und Handschrift liest Gemini, ${anfragen === 1 ? 'mit einer Anfrage' : `mit etwa ${anfragen} Anfragen`}. Alles andere hat die App schon gelesen.` : 'Dafür brauchst du den Gemini-Schlüssel. Text aus PDFs geht ohne.'}</small></span>${hatSchluessel() ? html`<button class="knopf zweit" data-akt="bilderLesen" data-fach="${f.id}" ${liest() ? 'disabled' : ''}>Lesen</button>` : ''}</section>` : ''}
-    ${alle.length > 6 ? html`<input class="eingabe suche" type="search" placeholder="Im Ordner suchen" value="${suche}" aria-label="Im Ordner suchen" autocomplete="off">` : ''}
+    ${bilder ? html`<section class="karte bilderkarte"><span class="links"><b>${mehrzahl(bilder, 'Bildseite', 'Bildseiten')} noch nicht gelesen</b><small>${hatSchluessel() ? `Fotos, Scans und Handschrift liest Gemini, ${anfragen === 1 ? 'mit einer Anfrage' : `mit etwa ${anfragen} Anfragen`}. Alles andere hat die App schon gelesen.` : 'Dafür brauchst du den Gemini-Schlüssel. Text aus PDFs geht ohne.'}</small></span>${hatSchluessel() ? html`<button class="knopf zweit" data-akt="bilderLesen" data-fach="${f.id}" ${liest() ? 'disabled' : ''}>Lesen</button>` : ''}</section>` : ''}`);
+  zeige($('[data-teil=liste]', el), html`
     ${!alle.length ? html`<section class="karte mitte"><p class="leer"><b>Noch leer</b>Fotografier ein Arbeitsblatt oder einen Hefteintrag. Der Lehrer liest es und kennt danach euren Stoff.</p></section>` : ''}
     ${neu.length ? html`<h2 class="ab">${L ? 'Seit der letzten Arbeit' : 'Alle Blätter'}</h2><div class="blaetter">${neu.map(e => karte(f.id, e))}</div>` : alle.length && L && !q ? html`<p class="leer">Seit der letzten Arbeit ist noch nichts dazugekommen.</p>` : ''}
     ${alt.length ? html`<h2 class="ab">Davor</h2><div class="blaetter alt">${alt.map(e => karte(f.id, e))}</div>` : ''}
-    ${q && !E.length ? html`<p class="leer"><b>Nichts gefunden</b>Versuch ein anderes Wort.</p>` : ''}</div>`);
+    ${q && !E.length ? html`<p class="leer"><b>Nichts gefunden</b>Versuch ein anderes Wort.</p>` : ''}`);
   const s = $('.suche', el);
-  if (s && !s.dataset.an) { s.dataset.an = 1; s.addEventListener('input', () => { suche = s.value; const p = s.selectionStart; zeichne(el, w); const n = $('.suche', el); n?.focus({ preventScroll: true }); n?.setSelectionRange(p, p); }); }
+  if (s && s.value !== suche) s.value = suche;
+  if (s && !s.dataset.an) { s.dataset.an = 1; s.addEventListener('input', () => { suche = s.value; zeichne(el, w); }); s.addEventListener('keydown', x => { if (x.key === 'Enter') s.blur(); }); }
   ladeBilder(el);
 }
 /** Vorschaubilder nachladen, sobald sie zu sehen sind. PDFs bekommen ihre erste Seite. */

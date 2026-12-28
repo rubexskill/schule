@@ -70,8 +70,8 @@ export class FalschesGemini {
   }
 }
 
-export async function seite(browser, url, { groesse = [1180, 820], dichte = 1, zeit, dokumente = {}, github, gemini, touch = true, token, schluessel, sw = false, vorher, rand, hash = '', geraet = {}, rechte = [] } = {}) {
-  const k = await browser.newContext({ viewport: { width: groesse[0], height: groesse[1] }, deviceScaleFactor: dichte, hasTouch: touch, isMobile: touch, locale: 'de-DE', timezoneId: 'Europe/Berlin', serviceWorkers: sw ? 'allow' : 'block', permissions: rechte });
+export async function seite(browser, url, { groesse = [1180, 820], dichte = 1, zeit, dokumente = {}, github, gemini, touch = true, token, schluessel, sw = false, vorher, rand, hash = '', geraet = {}, rechte = [], app = false } = {}) {
+  const k = await browser.newContext({ viewport: { width: groesse[0], height: groesse[1] }, deviceScaleFactor: dichte, hasTouch: touch, isMobile: touch, locale: 'de-DE', timezoneId: 'Europe/Berlin', serviceWorkers: sw ? 'allow' : 'block', permissions: rechte, ...(app ? { screen: { width: Math.min(...groesse), height: Math.max(...groesse) } } : {}) });
   const s = await k.newPage();
   s.fehler = []; s.setDefaultTimeout(8000);
   s.on('pageerror', e => s.fehler.push(String(e.stack ?? e)));
@@ -91,6 +91,8 @@ export async function seite(browser, url, { groesse = [1180, 820], dichte = 1, z
     if (schluessel) localStorage.setItem('schule.geraet.gemini', JSON.stringify(schluessel));
     for (const [n, v] of Object.entries(geraet)) localStorage.setItem('schule.geraet.' + n, JSON.stringify(v));
   }, { token, schluessel, geraet });
+  // Wie vom Home-Bildschirm gestartet: So meldet es Safari, der Bildschirm ist immer im Hochformat angegeben.
+  if (app) await s.addInitScript(() => Object.defineProperty(navigator, 'standalone', { get: () => true }));
   if (rand) await (await k.newCDPSession(s)).send('Emulation.setSafeAreaInsetsOverride', { insets: rand });
   if (Object.keys(dokumente).length) {
     // Daten vor dem Start in den Gerätespeicher legen
@@ -109,6 +111,27 @@ export async function seite(browser, url, { groesse = [1180, 820], dichte = 1, z
   await s.waitForTimeout(300);
   return s;
 }
+
+/** Rubens Geräte als App vom Home-Bildschirm, mit den echten Maßen und sicheren Rändern */
+export const GERAETE = {
+  'iPad 11 quer': { groesse: [1210, 834], rand: { top: 24, bottom: 20, left: 0, right: 0 } },
+  'iPad 11 hoch': { groesse: [834, 1210], rand: { top: 24, bottom: 20, left: 0, right: 0 } },
+  'iPad 13 quer': { groesse: [1376, 1032], rand: { top: 24, bottom: 20, left: 0, right: 0 } },
+  'iPad 13 hoch': { groesse: [1032, 1376], rand: { top: 24, bottom: 20, left: 0, right: 0 } },
+  'iPhone 15': { groesse: [393, 852], rand: { top: 59, bottom: 34, left: 0, right: 0 } },
+  'iPhone 15 quer': { groesse: [852, 393], rand: { top: 0, bottom: 21, left: 59, right: 59 } },
+  'iPhone SE': { groesse: [375, 667], rand: { top: 20, bottom: 0, left: 0, right: 0 } },
+};
+
+/** Bildschirmtastatur wie auf iOS: Das Fenster bleibt gleich groß, nur visualViewport wird kleiner. hoehe 0 = Tastatur weg. */
+export const tastatur = (s, hoehe, ganz) => s.evaluate(([hoehe, ganz]) => {
+  const v = visualViewport;
+  Object.defineProperty(v, 'height', { configurable: true, get: () => innerHeight - hoehe });
+  let t = document.getElementById('tastaturbild');
+  if (!t) { t = Object.assign(document.createElement('div'), { id: 'tastaturbild' }); document.documentElement.append(t); }
+  t.style.cssText = `position:fixed;left:0;right:0;bottom:0;height:${hoehe}px;background:#5b5b60;z-index:9999;pointer-events:none`;
+  if (ganz !== false) v.dispatchEvent(new Event('resize'));
+}, [hoehe, ganz]);
 
 /** Wartet, bis f im Browser wahr liefert. waitForFunction wartet nicht auf Promises, ein import() darin wäre sofort „wahr“. */
 export async function bis(s, f, arg, ms = 10e3) {

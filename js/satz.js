@@ -127,11 +127,21 @@ export function absaetze(text, { tiefe = 0 } = {}) {
   return aus.join('');
 }
 
-/** Zu breite Formeln, Tabellen und Programme werden kleiner, bis sie passen. Gemessen wird das Verhältnis, darum gilt es bei jedem Zoom. */
+/**
+ * Zu breite Formeln, Tabellen und Programme werden kleiner, bis sie passen. Gemessen wird das Verhältnis, darum gilt es bei jedem Zoom.
+ * Wäre ein Programm danach zu klein zum Lesen, bricht es stattdessen um (nur im Lesetext, siehe .bricht).
+ * Erst alles zurücksetzen, dann alles messen, dann alles setzen: So rechnet der Browser die Seite nur einmal neu.
+ */
 export function passeEin(el, mind = .55) {
-  for (const f of el.querySelectorAll('.formel,.stabelle,.scode')) {
-    f.style.removeProperty('--k');
-    const da = f.clientWidth, i = f.firstElementChild, will = Math.max(f.scrollWidth, i?.scrollWidth ?? 0, ...[...f.querySelectorAll('.katex-html,table')].map(x => x.scrollWidth));
-    if (da && will > da + 1) f.style.setProperty('--k', Math.max(mind, da / will * .985).toFixed(3));
-  }
+  const F = [...el.querySelectorAll('.formel,.stabelle,.scode')];
+  for (const f of F) { f.style.removeProperty('--k'); f.classList.remove('bricht'); }
+  const K = F.map(f => {
+    const da = f.clientWidth, will = Math.max(f.scrollWidth, f.firstElementChild?.scrollWidth ?? 0, ...[...f.querySelectorAll('.katex-html,table')].map(x => x.scrollWidth));
+    return da && will > da + 1 ? da / will * .985 : 1;
+  });
+  F.forEach((f, i) => {
+    if (K[i] === 1) return;
+    if (K[i] < mind && f.matches('.scode')) f.classList.add('bricht');
+    f.style.setProperty('--k', Math.max(mind, K[i]).toFixed(3));
+  });
 }

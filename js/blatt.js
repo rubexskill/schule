@@ -8,24 +8,36 @@ import { schluckeKlick } from './akt.js';
 const offen = [];
 export const istOffen = () => offen.length > 0;
 
-/** Bildschirmtastatur: So viel deckt sie unten ab. Offene Fenster rücken darüber, statt dass iOS die Seite verschiebt. */
+/**
+ * Bildschirmtastatur: So viel deckt sie unten ab. Offene Fenster rücken darüber, statt dass iOS die Seite verschiebt.
+ * Der Platz steht am Fenster selbst, nicht an der ganzen Seite: Ein Fenster, das gerade zugeht, behält seinen und springt nicht.
+ */
 let tasten = 0;
+const mitTasten = b => { b.s.style.setProperty('--tasten', tasten + 'px'); b.s.classList.toggle('tippt', tasten > 0); };
 function tastatur() {
   const v = globalThis.visualViewport;
   if (!v) return;
-  const zu = Math.max(0, Math.round($('#app').offsetHeight - v.height - v.offsetTop)), neu = zu > 120 && v.scale < 1.05 ? zu : 0;
-  if (offen.length && (v.offsetTop > 0 || scrollY > 0)) scrollTo(0, 0);
+  const zu = Math.max(0, Math.round($('#app').offsetHeight - v.height - v.offsetTop)), neu = zu > 120 && v.scale < 1.05 ? zu : 0, b = offen.at(-1);
+  // Wo das Fenster gerade zu sehen ist, auch wenn iOS die Seite schon verschoben hat oder es noch gleitet
+  const vorher = b && b.el.getBoundingClientRect().top - v.offsetTop;
+  if (b && (v.offsetTop > 0 || scrollY > 0)) scrollTo(0, 0);
   if (neu === tasten) return;
-  const weg = tasten - neu;
   tasten = neu;
-  document.documentElement.style.setProperty('--tasten', neu + 'px');
-  const b = offen.at(-1);
-  if (b) b.el.animate?.([{ transform: `translate3d(0,${-weg}px,0)` }, { transform: 'none' }], { duration: 280, easing: FEDER });
+  offen.forEach(mitTasten);
+  if (!b) return;
+  // Von dort in einer einzigen Bewegung an den neuen Platz. offsetTop zählt laufende Bewegungen nicht mit.
+  const weg = Math.round(vorher - b.el.offsetTop);
+  if (weg && !b.el.classList.contains('gezogen')) b.el.animate?.([{ transform: `translate3d(0,${weg}px,0)` }, { transform: 'none' }], { duration: 280, easing: FEDER });
   const a = document.activeElement;
-  if (neu && b?.el.contains(a)) setTimeout(() => a.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 60);
+  if (neu && b.el.contains(a)) requestAnimationFrame(() => a.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
 }
 globalThis.visualViewport?.addEventListener('resize', tastatur);
 globalThis.visualViewport?.addEventListener('scroll', tastatur);
+// Nach einem App-Wechsel ist die Tastatur oft weg, ohne dass iOS es meldet.
+globalThis.document?.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(tastatur, 50); });
+// Beim Drehen stimmt der Platz des Menüs nicht mehr
+let breit = globalThis.innerWidth;
+globalThis.addEventListener?.('resize', () => { if (innerWidth !== breit) { breit = innerWidth; $('.menuefang')?.dispatchEvent(new Event('weg')); } });
 
 const FEDER = 'cubic-bezier(.32,.72,0,1)', ZU_MS = 280;   // dieselbe Kurve wie Fenster in iOS
 
@@ -44,10 +56,15 @@ export function blatt({ titel, inhalt, art = '', kopf = '', abbruch = false, rec
     <div class="blattinhalt"></div></div>`);
   const flaeche = $('.blattinhalt', s), el = $('.blatt', s), dunkel = $('.dunkel', s);
   const b = {
-    el, flaeche,
+    s, el, flaeche,
     neu() { const y = flaeche.scrollTop; flaeche.innerHTML = String(typeof inhalt === 'function' ? inhalt() : inhalt); flaeche.scrollTop = y; passend(flaeche); b.beiNeu?.(); },
     /** Neu zeichnen, aber nie jemandem den Text unterm Finger wegziehen. */
-    sanft() { const a = document.activeElement; if (!(flaeche.contains(a) && a.value && a.matches('input,textarea'))) b.neu(); },
+    sanft() {
+      const a = document.activeElement;
+      if (!flaeche.contains(a) || !a.matches('input:not([type=checkbox]),textarea,select')) return b.neu();
+      // Sonst ginge die Tastatur zu. Leere Felder holen es nach, sobald man fertig ist, angefangener Text bleibt.
+      if (!b.wartet) { b.wartet = true; a.addEventListener('blur', () => { b.wartet = false; if (!a.value && offen.includes(b)) b.neu(); }, { once: true }); }
+    },
     zu() {
       const i = offen.indexOf(b);
       if (i < 0) return;
@@ -72,6 +89,7 @@ export function blatt({ titel, inhalt, art = '', kopf = '', abbruch = false, rec
   s.addEventListener('click', e => { if (e.target.closest('[data-zu]')) b.zu(); else if (e.target === dunkel && unten === dunkel) b.beiseite(); });
   ziehbar(b, dunkel);
   b.neu();
+  if (tasten) mitTasten(b);
   document.body.append(s);
   passend(s);
   offen.push(b);
@@ -147,13 +165,15 @@ export function menue(x, y, titel, punkte, beiZu) {
   m.innerHTML = String(html`${titel ? html`<p class="eine">${titel}</p>` : ''}${punkte.map((p, i) => html`<button role="menuitem" class="${p.rot ? 'rot' : ''}" data-i="${i}">${p.text}</button>`)}`);
   document.body.append(fang, m);
   const r = { width: m.offsetWidth, height: m.offsetHeight };   // echte Größe, nicht die der Einblendung
-  m.style.left = Math.max(8, Math.min(x, innerWidth - r.width - 8)) + 'px';
-  m.style.top = Math.max(8, y + r.height + 8 > innerHeight ? y - r.height : y) + 'px';
+  // Nie unter Statusleiste, Dynamic Island oder Home-Strich
+  m.style.left = `max(calc(env(safe-area-inset-left,0px) + 8px),min(${Math.round(x)}px,calc(100vw - env(safe-area-inset-right,0px) - ${r.width + 8}px)))`;
+  m.style.top = `max(calc(var(--oben) + 8px),min(${Math.round(y + r.height + 8 > innerHeight ? y - r.height : y)}px,calc(var(--hoehe) - var(--unten) - ${r.height + 8}px)))`;
   const weg = () => { if (!m.isConnected) return; fang.remove(); m.remove(); beiZu?.(); };
   // Der Finger liegt nach langem Drücken noch auf – erst danach reagieren.
   let bereit = false;
   setTimeout(() => { bereit = true; }, 250);
   fang.addEventListener('click', () => { if (bereit) weg(); });
+  fang.addEventListener('weg', weg);
   m.addEventListener('click', e => { const k = e.target.closest('[data-i]'); if (k && bereit) { weg(); punkte[k.dataset.i].tu(); } });
   return weg;
 }

@@ -180,8 +180,10 @@ function klappAuf(art, inhalt, an) {
   k.dataset.art = art; k.hidden = false;
   k.innerHTML = String(inhalt);
   const r = an.getBoundingClientRect(), b = k.offsetWidth, l = $('.werkzeuge', el).getBoundingClientRect();
-  k.style.left = Math.max(12, Math.min(innerWidth - b - 12, r.left + r.width / 2 - b / 2)) + 'px';
-  k.style.bottom = innerHeight - l.top + 10 + 'px';
+  k.style.left = `max(calc(env(safe-area-inset-left,0px) + 12px),min(${Math.round(r.left + r.width / 2 - b / 2)}px,calc(100% - env(safe-area-inset-right,0px) - ${b + 12}px)))`;
+  const unten = Math.round(el.offsetHeight - l.top + 10);
+  k.style.bottom = unten + 'px';
+  k.style.maxHeight = `calc(100% - ${unten + 8}px - var(--oben))`;      // iPhone quer: rollt, statt oben abgeschnitten zu sein
   k.animate?.([{ opacity: 0, transform: 'translateY(8px) scale(.97)' }, { opacity: 1, transform: 'none' }], { duration: 180, easing: 'cubic-bezier(.32,.72,0,1)' });
 }
 function feinheiten(a) {
@@ -269,6 +271,8 @@ function zeichneSeitenleiste() {
     ${boards.length ? html`<h3>Whiteboards in ${T.f.kurz ?? T.f.name}</h3>${boards.map(t => html`<button class="szeile klein" data-akt="geh" data-weg="fach=${T.f.id}&tafel=${t.id}"><b class="eine">${t.titel || 'Whiteboard'}</b><small>${wannWar(t.geaendert)}</small></button>`)}` : ''}
     <h3>Fächer</h3><div class="sfaecher">${meineFaecher().map(f => html`<button class="sfach" data-akt="geh" data-weg="fach=${f.id}" style="--f:${f.farbe}"><span class="fzeichen">${f.icon}</span><small>${f.kurz ?? f.name}</small></button>`)}</div></div>`);
 }
+let breitVor = innerWidth;
+addEventListener('resize', () => { if (T && innerWidth !== breitVor) klappZu(); breitVor = innerWidth; });
 addEventListener('masse', () => { if (T?.leiste) T.brett.rand(schmal.matches ? 0 : $('.seitenleiste', el).offsetWidth, 0); });
 
 addEventListener('keydown', e => {

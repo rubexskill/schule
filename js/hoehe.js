@@ -35,6 +35,10 @@ function miss() {
 miss();
 for (const n of ['resize', 'orientationchange', 'pageshow']) addEventListener(n, miss);
 for (const ms of [120, 500, 1500]) setTimeout(miss, ms);
+// Nach dem Drehen und nach einem App-Wechsel meldet iOS die neuen Maße manchmal erst etwas später.
+const nochmal = () => { miss(); for (const ms of [60, 300]) setTimeout(miss, ms); };
+addEventListener('orientationchange', nochmal);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) nochmal(); });
 
 /** Für die Einstellungen: hilft beim Nachsehen, wenn auf einem Gerät etwas nicht passt. */
 export const masseText = () => { const r = raender(); return `Bildschirm ${screen.width}×${screen.height} · Fenster ${innerWidth}×${innerHeight} · App ${document.querySelector('#app').offsetHeight} · Rand ${r.oben}/${r.unten}`; };

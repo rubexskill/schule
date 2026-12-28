@@ -49,6 +49,7 @@ async function wechsle() {
   if (vorher) el.animate?.([{ opacity: 0, transform: `translate3d(${(w.tiefe ?? 0) >= (vorher.tiefe ?? 0) ? 18 : -18}px,0,0)` }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.32,.72,0,1)' });
 }
 addEventListener('hashchange', wechsle);
+app.addEventListener('scroll', () => app.classList.toggle('gerollt', app.scrollTop > 4), { passive: true });
 
 function zeichneFuss() {
   const z = zustand.zeit && new Date(zustand.zeit), wann = z ? (wannWar(z) === 'heute' ? uhr(z) : wannWar(z)) : '';

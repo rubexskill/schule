@@ -119,7 +119,9 @@ export function erstelleBrett(el, h = {}) {
     el.append(probe);
     const h = Math.round(probe.offsetHeight);
     probe.remove();
-    return h;
+    // Passt genau eine Seite auf den Schirm (iPad hochkant), rückt sie die paar Punkte nach unten, statt dort einen dunklen Streifen zu lassen.
+    const rest = Math.round(hoehe - h - HOEHE * basis);
+    return rest > 0 && rest < 32 ? h + rest : h;
   }
   function miss() {
     // offsetWidth statt getBoundingClientRect: zählt richtig, auch während das Whiteboard gerade hereingleitet
@@ -128,8 +130,8 @@ export function erstelleBrett(el, h = {}) {
     const alt = basis, mitteY = seiten.length ? (hoehe / 2 - v.y) / v.s : 0, war = breite;
     breite = r.width; hoehe = r.height;
     dpr = Math.min(devicePixelRatio || 1, 3);
-    oben = obererRand();
     basis = Math.round(breite - links) / BREITE;
+    oben = obererRand();
     kante = basis * dpr;
     for (const c of [nass]) { c.width = Math.round(breite * dpr); c.height = Math.round(hoehe * dpr); c.style.width = breite + 'px'; c.style.height = hoehe + 'px'; }
     if (war) { const z = v.s / alt; v = grenze({ s: basis * z, x: v.x, y: v.y }); v = rund(grenze({ ...v, y: hoehe / 2 - mitteY * v.s })); }

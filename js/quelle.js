@@ -104,8 +104,8 @@ export async function zeigeQuelle(fach, { id, seite, stelle }) {
 }
 
 // ── Neben dem Whiteboard ──────────────────────────────────
-/** Quer: links neben dem Whiteboard. Hochkant und auf dem iPhone: oben, darunter bleibt Platz zum Schreiben. */
-export const quelleLinks = () => innerWidth >= 1000 && innerWidth > innerHeight;
+/** Quer: links neben dem Whiteboard. Hochkant: oben, darunter bleibt Platz zum Schreiben. */
+export const quelleLinks = () => innerWidth > innerHeight && (innerWidth >= 1000 || innerHeight < 500);
 export function quelleAmBrett(T, wurzel, leisteZu) {
   let feld = null, A = null;
   function lege(ms) {
