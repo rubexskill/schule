@@ -38,6 +38,10 @@ Jeder Agent liest diese Datei zuerst, danach `FORTSCHRITT.md`. Vorbild für alle
 ## Lehrer
 - Zwei Wege, dieselben Werkzeuge: `js/live.js` (Gespräch) und der Ersatz in `js/stunde.js` (Aufnahme → Antwort → Gerät liest vor). Fällt Live aus, geht die Stunde von selbst im Ersatz weiter.
 - Alles, was er anschreibt, sucht sich in `js/schrift.js` freien Platz, unter dem letzten Eintrag. Er überschreibt nie Rubens Handschrift. Kreise rücken sich auf die getroffenen Striche zurecht.
+- Seine Schrift ist Inter, gesetzt von `js/satz.js`: Karten, ausgerichtete Rechnungen, Tabellen, Programme. Patrick Hand nur noch für Whiteboards von vor Version 12.
+- **Der Lehrer führt.** Wann er sich von selbst meldet, entscheidet nur `js/takt.js`.
+- Leisten, die schon da sind, werden geändert und nicht neu gebaut, sonst zucken sie.
+- Erklärungen schreibt Claude vorab in die Zentrale, die App zeigt sie nur an. Was in der App lange dauert, gehört dorthin.
 - Graphen rechnet `js/graph.js` mit eigenem Leser aus. Nie `eval`, KaTeX immer mit `trust: false`.
 - Die Mitschrift liegt nur im Gerät (`sitzungen`), bis die Stunde ausgewertet ist, dann ist sie weg. Sie kommt nie in die Zentrale.
 - Lernstand ändert sich erst, wenn Ruben „Übernehmen“ tippt.

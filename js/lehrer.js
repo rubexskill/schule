@@ -47,7 +47,16 @@ export function richteEin(T, el) {
       const zeigRest = hatSchluessel() && !geraet.hole('ohneLive'), { rest } = liveHeute();
       return zeige(leiste, html`<button class="schwebt lehrerknopf" data-l="start" aria-label="${zeigRest ? `Lehrer starten, heute noch ${rest} live` : 'Lehrer starten'}">${ICON.hut}<span>Lehrer${zeigRest ? html`<small>noch ${rest} live</small>` : ''}</span>${zeigRest ? html`<b class="lrest ${rest < 4 ? 'knapp' : ''}">${rest}</b>` : ''}</button>`);
     }
-    const z = stunde.zustand, stumm = !!stunde.ton?.stumm;
+    const z = stunde.zustand, stumm = !!stunde.ton?.stumm, da = $('.stunde', leiste);
+    // Steht die Leiste schon da, wechselt nur ihr Inhalt. Neu gebaut würde sie bei jedem Zustand einmal zucken.
+    if (da) {
+      da.dataset.z = stumm && z === 'hoert' ? 'stumm' : z; da.classList.toggle('klein', !!klein);
+      $('.orb', da).setAttribute('aria-label', z === 'spricht' ? 'Unterbrechen' : 'Schau aufs Whiteboard');
+      const t = $('.ztxt', da), text = stumm && z === 'hoert' ? 'Mikro aus' : TEXTE[z] ?? '', m = $('[data-l=stumm]', da);
+      if (t.textContent !== text) t.textContent = text;
+      if (m.classList.contains('an') !== stumm) { m.classList.toggle('an', stumm); m.setAttribute('aria-pressed', stumm); m.innerHTML = String(stumm ? ICON.stumm : ICON.mikro); }
+      return;
+    }
     zeige(leiste, html`<div class="schwebt stunde ${klein ? 'klein' : ''}" data-z="${stumm && z === 'hoert' ? 'stumm' : z}" role="group" aria-label="Laufende Stunde">
       <button class="orb" data-l="orb" aria-label="${z === 'spricht' ? 'Unterbrechen' : 'Schau aufs Whiteboard'}"><i></i></button>
       <span class="ztxt" role="status">${stumm && z === 'hoert' ? 'Mikro aus' : TEXTE[z] ?? ''}</span>

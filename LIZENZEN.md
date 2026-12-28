@@ -12,4 +12,4 @@ Apache 2.0, Volltext in `vendor/LICENSE-pdfjs.txt`, eingebaute Bild-Entpacker in
 MIT, Volltext in `vendor/katex/LICENSE.txt`. npm `katex` 0.19.4. In der CSS-Datei sind nur die Verweise auf alte Schriftformate entfernt. Setzt Formeln, die der Lehrer anschreibt.
 
 ## Patrick Hand (Schrift, `fonts/patrick-hand.woff2`)
-SIL Open Font License 1.1, Volltext in `fonts/LICENSE-PatrickHand.txt`. npm `@fontsource/patrick-hand` 6.0.1, lateinische Zeichen. Handschrift des Lehrers.
+SIL Open Font License 1.1, Volltext in `fonts/LICENSE-PatrickHand.txt`. npm `@fontsource/patrick-hand` 6.0.1, lateinische Zeichen. Nur noch für Whiteboards, die vor Version 12 geschrieben wurden.

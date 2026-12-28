@@ -14,7 +14,68 @@ Zum Weitermachen reicht: „mach weiter“. Dann `GESCHMACK.md` und diese Datei 
 - **Schritt 7 – Tests und Politur:** Rundgang durch alle Seiten in 7 Größen (iPad quer, hoch, mini, geteilt, iPhone, kleines iPhone, iPhone quer). Whiteboard bei 4-fach gebremstem Prozessor: unter 3 ms eigene Rechenzeit pro Stiftbewegung, auch auf einer vollen Seite. Das Bild für den Lehrer entsteht nur, wenn der Stift nicht aufliegt.
 - **Version 9 – nach dem ersten Test auf dem iPad:** siehe „Was in Version 9 anders ist“.
 - **Version 10 – nach der ersten echten Stunde:** Handschrift, Quellen, Themenliste. Siehe „Was in Version 10 anders ist“.
-- **Version 11:** Zahlen als Zahl lesen, alte Themenliste neu erzeugen. Siehe gleich hier drunter.
+- **Version 11:** Zahlen als Zahl lesen, alte Themenliste neu erzeugen.
+- **Version 12:** Lehrer führt selbst, Stimme, Whiteboard, Erklärungen von Claude, Probeklausuren. Siehe gleich hier drunter.
+
+## Was in Version 12 anders ist
+**1. Lehrer führt selbst**
+- **Ursache fürs Warten:** Die Live-Schnittstelle antwortet nur auf Sprache oder Text. Bilder vom Whiteboard lösen nie eine Antwort aus. Wer still schreibt, wartete deshalb ewig.
+- **Jetzt:** Die App schaut selbst auf die Uhr (`js/takt.js`) und gibt dem Lehrer einen Wink: nach dem Schreiben, wenn du hängst, wenn eine Aufgabe fertig ist. Er stellt von sich aus die nächste Aufgabe und wird schwerer oder leichter.
+- Verboten sind ihm Sätze wie „Sag Bescheid, wenn du so weit bist“. Er antwortet zuerst genau auf deine Frage.
+
+**2. Whiteboard des Lehrers**
+- Alles steht sauber untereinander wie im Heft, in Inter statt in der alten Handschrift. Eigene Karten für Aufgaben, Rechnungen (am Gleichheitszeichen ausgerichtet), Tabellen, Programme, Merksätze und Skizzen. Unter der Aufgabe bleibt Platz für dich.
+- Whiteboards von früher behalten ihr Aussehen.
+
+**3. Stimme**
+- **Wahrscheinliche Hauptursache liegt bei Google:** Bei `gemini-live-1` wird die Stimme laut [Google-Forum](https://discuss.ai.google.dev/t/gemini-live-1-voice-turns-into-unintelligible-sound-mid-session-free-and-paid-keys/217351) nach 3 bis 15 Minuten oft zu Geräusch (dort in 20 von 25 Gesprächen ohne Bezahlung). `gemini-3.8-live` hatte das in keinem. Darum nimmt die App jetzt das. Umschalten: Einstellungen → „Neueres Sprachmodell zuerst“.
+- **Zweite Ursache auf dem iPad:** iPadOS 26.2 bis 27.0.1 knistert, wenn Mikrofon und Ton zusammen laufen ([Fehler 326286](https://bugs.webkit.org/show_bug.cgi?id=326286)). Behoben in 27.2, also bitte aktualisieren.
+- **In der App repariert:** halbe Tonwerte zwischen zwei Paketen, Lücken bei langsamem Netz, Ton nach Kopfhörer-Wechsel oder Anruf, Rest-Sätze nach dem Unterbrechen. Erkennt die App Geräusch statt Sprache, erneuert sie die Verbindung selbst.
+
+**4. Weitermachen nach App-Wechsel**
+- Alles Laufende merkt sich seinen Stand und macht weiter, sobald die App wieder vorne ist. Keine doppelten Anfragen: Eine von iOS abgebrochene wird höchstens einmal wiederholt.
+- **Ehrlich:** Im Hintergrund weiterarbeiten kann eine Web-App auf iPhone und iPad nicht. iOS hält sie nach wenigen Sekunden an und bietet weder Background Sync noch Background Fetch. Was Minuten dauert, erledigt darum besser Claude vorab.
+
+**5. Erklärungen von Claude**
+- Bei jedem Thema steht „Erklärung“, sobald es eine gibt: Kapitel, Beispiele aus deinem Unterricht, typische Fehler, Übungen mit Lösung zum Aufklappen, Quellen zum Antippen. Kostet keine Gemini-Anfrage und geht offline.
+- „Holen“ bestellt sie, im Menü „Anders erklären lassen“ geht es mit Wunsch. Schreiben tut sie ein geplanter Claude-Auftrag, den Prompt dafür hat Ruben im Chat bekommen. Aufbau und Regeln: `zentrale/schule-daten/ERKLAERUNGEN.md`.
+- „Lehrer fragen“ startet eine Stunde, in der er die Erklärung schon kennt.
+- Drei echte Erklärungen für Info liegen als Probelauf schon in der Zentrale.
+
+**6. Probe- und Altklausuren**
+- Die App sucht sie selbst in deinen Blättern und fragt „Ist das eine Probeklausur?“. Von Hand: Blatt öffnen, unter der Seite „Probeklausur“ antippen.
+- Jede Aufgabe wird mit deiner Themenliste verglichen: „Passt“, „Angepasst“ (gleiche Art, nur dein Stoff) oder „Nicht dein Stoff“. Du kannst jede Entscheidung ändern.
+- „Probeklausur schreiben“: Whiteboard mit Uhr und Pause, ohne Lehrer. Nach „Abgeben“ gibt es Punkte und zu jeder Aufgabe eine Erklärung. Der Lernstand ändert sich erst, wenn du es sagst.
+- Üben und Abfragen zielen auf diese Aufgaben. Der Lernplan geht: Erklären, Üben, zum Schluss Probeklausur.
+- **Anfragen:** Aufgaben herauslösen 1 (0, wenn Claude es schon gemacht hat), Korrektur 1. Beide mit dem starken Modell (etwa 20 am Tag).
+
+**So habe ich geprüft:** alle Testreihen, dazu lokal dein echter Info-Ordner: Probeklausur gefunden, kein falscher Treffer, Erklärungen und Aufgaben sauber gesetzt. Gemini war nachgebaut. Kein echtes iPad, kein echter Stift, keine echte Stimme.
+
+## Version 12 testen, ohne viel zu verbrauchen
+Zusammen **1 Live-Gespräch und 1 weitere Anfrage**.
+1. iPadOS auf 27.2 oder neuer bringen. App ganz schließen und neu öffnen, bis unten die neue Version steht.
+2. Info → Arbeit vorbereiten → bei einem Thema mit grünem Knopf „Erklärung“ lesen, eine blaue Seitenzahl antippen (**0 Anfragen**).
+3. Zurück. Die Frage nach der Probeklausur mit „Ja“ beantworten, öffnen. Die Aufgaben stehen sofort da (**0 Anfragen**).
+4. „Probeklausur schreiben“, eine Aufgabe lösen, kurz in eine andere App wechseln, zurück, „Abgeben“ (**1 Anfrage**).
+5. Bei einem Thema mit Erklärung „Üben“ (**1 Live-Gespräch**, 5 bis 10 Minuten). Schreib still eine Lösung hin und sag nichts: Er muss sich von selbst melden. Achte auf die Stimme.
+6. Klappt etwas nicht: Einstellungen → Fehlerprotokoll → „Kopieren“ und Claude schicken.
+
+## Erklärvideos: Vorschlag (nichts eingebaut)
+Alle drei Wege gehen ohne API-Schlüssel und kostenlos. Hier kurz ausprobiert:
+
+| | A: in der App (SVG) | B: MP4 aus dem Browser | C: MP4 mit Manim |
+|---|---|---|---|
+| Bild | scharf in jeder Größe | fest, z. B. 1080p | fest, z. B. 1080p |
+| Aufwand für Claude | mittel, Szenen wie die Skizzen jetzt | mittel, dieselben Szenen | höher, eigene Sprache, braucht Zusatzprogramme |
+| Rechenzeit für 10 s | keine | 13 s | 13 s |
+| Größe für 5 Minuten | etwa 2 MB (fast nur Ton) | grob 5 bis 15 MB | grob 5 bis 15 MB |
+| Bedienen | Pause, Schritt zurück, antippen für Quelle | nur vor und zurück | nur vor und zurück |
+| Auch für YouTube | über B ja | ja | ja, am besten bei Mathe |
+
+- **Stimme:** Die eingebaute Vorlesestimme taugt nicht, deutsche Stimmen fehlen in Safari manchmal oder klingen schlecht ([Apple-Forum](https://developer.apple.com/forums/thread/723503)). Besser Piper mit der deutschen Stimme [Thorsten](https://huggingface.co/rhasspy/piper-voices/tree/v1.0.0/de/de_DE/thorsten): läuft offline, Stimme gemeinfrei (CC0). 28 Sekunden Sprache waren hier in 2 Sekunden fertig, 170 KB groß. Klang nicht angehört, das musst du beurteilen.
+- **Mein Vorschlag:** A mit Piper-Ton. Der geplante Claude-Auftrag schreibt pro Thema eine Szenen-Datei und erzeugt den Ton dazu, die App spielt beides ab.
+- **Passt zum Zeichentrick-Projekt:** Aus denselben Szenen macht Weg B später ein MP4 für YouTube. Eine Figur und ein Stil werden so nur einmal gebaut. Manim nur dazunehmen, wenn viel Mathe bewegt werden soll.
+- **Nächster Schritt, wenn du Ja sagst:** ein Thema von 2 Minuten als Probe, dann entscheiden.
 
 ## Was in Version 11 anders ist
 **1. Zahlen**
@@ -131,12 +192,14 @@ Zusammen **1 Anfrage für die Themen** und **1 Live-Gespräch mit einigen kleine
 - Fotos lesen, Themenliste, Auswertung und Gespräche ohne Live stehen im zweiten Zähler „Andere Anfragen heute“. Das sind andere Modelle mit eigenem Limit. Dort zählt jede abgeschickte Anfrage, außer Google weist sie ab. Die Tageslimits dazu (etwa 500 und etwa 20) sind Erfahrungswerte, Google zeigt die echten nur in AI Studio.
 - In keinem Zähler: was du mit demselben Google-Projekt außerhalb der App machst.
 
+**Seit Version 12** gibt es zwei Live-Modelle mit eigenem Limit. Der Zähler gilt für das gerade benutzte. Für `gemini-3.8-live` veröffentlicht Google keine Tageszahl, die 20 sind dort eine Annahme.
+
 **Was unsicher ist:** Google nennt 20 Anfragen am Tag und 5 pro Minute ([Limits](https://aistudio.google.com/docs/rate-limits)), schreibt aber nicht, was bei Live eine Anfrage ist. Für Verbindungen spricht [ein Bericht im Google-Forum](https://discuss.ai.google.dev/t/184631): 3 bis 5 Anrufe pro Minute, je eine Verbindung, und Google zeigte höchstens 7 Anfragen pro Minute. Das ist ein Hinweis, kein Beweis. Zählt Google jede Antwort, ist das Limit viel früher erreicht, als der Zähler sagt.
 
-**So prüfst du es (2 Minuten):** Führ ein Gespräch mit etwa 10 Antworten. In den Einstellungen steht dann z. B. „1 Verbindung, 10 Antworten“. Vergleich das mit „RPD“ bei `gemini-live-1` in [AI Studio](https://aistudio.google.com/rate-limit). Steht dort 1, stimmt der Zähler. Steht dort etwa 10, sag mir Bescheid, dann stelle ich ihn auf Antworten um.
+**So prüfst du es (2 Minuten):** Führ ein Gespräch mit etwa 10 Antworten. In den Einstellungen steht dann z. B. „1 Verbindung, 10 Antworten“. Vergleich das mit „RPD“ bei `gemini-3.8-live` in [AI Studio](https://aistudio.google.com/rate-limit). Steht dort 1, stimmt der Zähler. Steht dort etwa 10, sag mir Bescheid, dann stelle ich ihn auf Antworten um.
 
 ## Was noch fehlt oder ungeprüft ist
-- **Version 11 ist nur gegen ein nachgebautes Gemini getestet.** Ob Live Handschrift und Zahlen jetzt wirklich sicher liest, zeigt erst deine nächste Stunde. Version 9 lief auf dem iPad, auch eine echte Live-Stunde.
+- **Version 11 und 12 sind nur gegen ein nachgebautes Gemini getestet.** Ob der Lehrer mit dem echten Modell gut führt, richtig liest und sauber klingt, zeigt erst deine nächste Stunde. Version 9 lief auf dem iPad, auch eine echte Live-Stunde.
 - **Von mir nie auf echtem iPad, iPhone oder mit echtem Pencil getestet**, nur in Chromium mit nachgeahmtem Stift. Safari kann sich bei Mikrofon, Ton und Tastatur anders verhalten. Bitte zuerst prüfen: Stiftgefühl, Handballen, ob der Lehrer zu hören ist.
 - Sprechen in Vokabeln und Themenliste geht auf manchen iPads nicht in der Home-Bildschirm-App. Dann kommt ein Hinweis und du tippst oder nimmst das Mikrofon der Tastatur.
 - Ohne Live liest das iPad die Antworten mit seiner eigenen Stimme vor. Das klingt schlechter.
@@ -147,9 +210,10 @@ Zusammen **1 Anfrage für die Themen** und **1 Live-Gespräch mit einigen kleine
 2. **Dashboard verlinken?** Hausaufgaben und Klausuren dort sollen auf `#hausaufgabe=<id>` und `#klausur=<id>` zeigen. Das ist eine Änderung in `steuerzentrale`, dort durfte ich hier nicht schreiben.
 3. **Unterricht aufnehmen:** Heimlich aufnehmen ist in Deutschland verboten. Frag vorher deine Lehrkraft.
 4. Geografie ist ausgeblendet, bis du es in den Einstellungen anschaltest. Passt das?
+5. **Erklärvideos:** Soll ich ein Probe-Thema nach dem Vorschlag oben bauen?
 
 ## Gemini kostenlos: geprüft am 27.12.2026 (offizielle Google-Seiten)
-**Ja, die Live API geht in der kostenlosen Stufe.** Modell `gemini-live-1` (seit 16.12.2026), Ein- und Ausgabe „Free of charge“.
+**Ja, die Live API geht in der kostenlosen Stufe.** Modelle `gemini-3.8-live` (seit Version 12 zuerst) und `gemini-live-1` (seit 16.12.2026), Ein- und Ausgabe „Free of charge“.
 
 | | kostenlose Stufe |
 |---|---|
