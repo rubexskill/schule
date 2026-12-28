@@ -101,7 +101,7 @@ describe('Probeklausuren', { concurrency: 3 }, () => {
     d['schule-daten/physik/tafeln/pk-v1.json'] = { seiten: [{ id: 's1', nr: 1, papier: 'kariert', grund: 'hell', aufgabe: '1', striche: [], lehrer: [] }] };
     const s = await auf(new FalschesGitHub(alles(d)), { gemini: k, hash: WEG + '&versuch=v1' });
     await s.click('[data-akt=probeKorrektur]'); await s.waitForSelector('.pstart >> text=Noch nicht korrigiert'); await s.click('.sloesung >> text=Lösung'); await s.waitForSelector('text=Auge, dann Baum.');
-    await s.waitForSelector('[data-akt=probeKorrektur]'); geht = true; await s.click('[data-akt=probeKorrektur]'); await s.waitForSelector('text=Der Baum fehlt.');
+    await s.waitForSelector('[data-akt=probeKorrektur]'); geht = true; await s.waitForTimeout(350); await s.click('[data-akt=probeKorrektur]'); await s.waitForSelector('text=Der Baum fehlt.');
     await s.click('[data-akt=probeLehrer]');
     for (let i = 0; i < 100 && !live.aufbau.length; i++) await s.waitForTimeout(80);
     const a = live.aufbau[0].systemInstruction.parts[0].text;

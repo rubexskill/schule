@@ -28,6 +28,7 @@ test('Vokabeln: Foto → Paare → Abfrage mit Tippen; Stand steht beim Vokabelt
   await s.click('[data-akt=abfrage]');
   let falsch = 0, n = 0;
   while (await s.locator('.geschafft').count() === 0) {
+    await s.waitForTimeout(320);                                  // schneller tippt kein Mensch, die App hält es sonst für einen Doppeltipp
     assert.ok(++n < 10, 'Abfrage endet nicht');
     const wort = await s.textContent('[data-wort]'), en = wort.startsWith('leihen') ? 'to borrow' : wort.startsWith('Umwelt') ? 'enviroment' : 'rarely';
     const daneben = en === 'rarely' && !falsch++;
@@ -36,6 +37,7 @@ test('Vokabeln: Foto → Paare → Abfrage mit Tippen; Stand steht beim Vokabelt
     assert.equal(await s.getAttribute('.wortkarte', 'data-u'), daneben ? 'schlecht' : 'gut');
     if (en === 'enviroment') assert.match(await s.textContent('[data-urteil]'), /Schreibweise/);
     assert.equal(await s.evaluate(() => document.activeElement.matches('[data-feld]')), true, 'Tastatur bleibt offen');
+    await s.waitForTimeout(320);
     await s.press('[data-feld]', 'Enter');
   }
   assert.equal(n, 4);                                            // das falsche kam noch einmal
@@ -50,7 +52,7 @@ test('Vokabeln: Foto → Paare → Abfrage mit Tippen; Stand steht beim Vokabelt
   assert.ok(!Object.keys(g.dateien).some(p => /\.jpg/.test(p)), 'Foto der Liste wird nicht gesichert');
   // Karten: umdrehen, gewusst
   await s.click('[data-akt=abfrage]'); await s.click('[data-a=karten]');
-  await s.click('[data-karte]'); await s.waitForSelector('[data-k=gewusst]'); await s.click('[data-k=gewusst]');
+  await s.click('[data-karte]'); await s.waitForSelector('[data-k=gewusst]'); await s.waitForTimeout(320); await s.click('[data-k=gewusst]');
   await s.waitForSelector('text=2 übrig');
   await fertig(s);
 });

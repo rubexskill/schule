@@ -159,7 +159,7 @@ export function abfrage(vok) {
   };
   // Doppelt getippt? Der zweite Tipp träfe sonst schon den nächsten Knopf und wertet, ohne dass man die Antwort gesehen hat.
   let ab = 0;
-  const zuFrueh = () => performance.now() - ab < 350;
+  const zuFrueh = () => performance.now() - ab < 300;
   const decke = u => { ab = performance.now(); stopp?.(); urteil = u; stand = 'antwort'; vibriere(u === 'falsch' ? 30 : 10); male(); sage(v.en, 'en-GB'); };
   const werte = ok => {
     ab = performance.now();

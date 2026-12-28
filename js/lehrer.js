@@ -13,7 +13,8 @@ import { themenMitStand } from './vorbereitung.js';
 import { aufgaben, uebungsziele, alsText, versuch } from './proben.js';
 import { richteProbeEin } from './probelauf.js';
 import { bereiteTon, verwirfTon } from './ton.js';
-import { ErlaubnisFehler, erlaubnisBlatt } from './erlaubnis.js';
+import { ErlaubnisFehler } from './mikro.js';
+import { erlaubnisBlatt } from './erlaubnis.js';
 
 const TEXTE = { verbindet: 'Verbindet …', erlaubnis: 'Mikrofon erlauben', hoert: 'Hört zu', denkt: 'Denkt nach', spricht: 'Spricht' };
 
@@ -73,7 +74,7 @@ export function richteEin(T, el) {
     if (!hatSchluessel()) { meldung('Trag zuerst deinen Gemini-Schlüssel ein.', { text: 'Einstellungen', tu: () => aktionen.einstellungen() }); return; }
     if (!navigator.onLine) return meldung('Du bist offline. Der Lehrer braucht Internet.');
     startet = true;
-    // Zuerst das Mikrofon, ohne vorher auf etwas zu warten (siehe erlaubnis.js)
+    // Zuerst das Mikrofon, ohne vorher auf etwas zu warten (siehe mikro.js)
     const vorab = bereiteTon(), knopf = $('[data-l=start]', leiste), doch = () => { startet = false; knopf?.classList.remove('laedt'); verwirfTon(vorab); };
     knopf?.classList.add('laedt');
     let Stunde;

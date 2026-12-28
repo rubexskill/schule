@@ -1,6 +1,6 @@
 // Mikrofon und Lautsprecher für das Gespräch. Aufgenommenes wird nur weitergereicht, nie gespeichert.
 import { protokolliere } from './protokoll.js';
-import { bitteUm, TonFehler } from './erlaubnis.js';
+import { bitteUm, TonFehler } from './mikro.js';
 
 const WERK = () => new URL('ton-werk.js', import.meta.url);
 /** Bytes aus dem Netz → 16-Bit-Werte. Endet ein Stück mitten in einem Wert, kommt das halbe Byte ins nächste: Sonst wäre ab da alles nur noch Rauschen. */

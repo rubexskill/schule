@@ -8,12 +8,14 @@ let letzte = { was: '', zeit: 0 };
 let sperre = 0; // nach langem Drücken den folgenden Klick schlucken
 export const schluckeKlick = () => { sperre = Date.now() + 700; };
 
-let taub = 0;
-/** Gerade ist ein Fenster zugegangen: Der zweite Tipp eines Doppeltipps darf nicht auf die Seite darunter fallen. */
-export const kurzTaub = () => { taub = performance.now() + 280; };
+let taub = 0, tipp = [-99, -99], taubOrt = tipp;
+/** Gerade ist ein Fenster zugegangen: Der zweite Tipp eines Doppeltipps an derselben Stelle darf nicht auf die Seite darunter fallen. */
+export const kurzTaub = () => { taub = performance.now() + 300; taubOrt = tipp; };
 
 document.addEventListener('click', e => {
-  if (e.isTrusted && performance.now() < taub) { e.preventDefault(); e.stopPropagation(); return; }
+  const ort = [e.clientX, e.clientY];
+  if (e.isTrusted && performance.now() < taub && Math.hypot(ort[0] - taubOrt[0], ort[1] - taubOrt[1]) < 30) { e.preventDefault(); e.stopPropagation(); return; }
+  tipp = ort;
   if (Date.now() < sperre) { sperre = 0; e.preventDefault(); e.stopPropagation(); return; }
   const el = e.target.closest('[data-akt]');
   const f = el && !el.closest('.geht') && aktionen[el.dataset.akt];
@@ -21,7 +23,7 @@ document.addEventListener('click', e => {
   if (el.tagName !== 'A') e.preventDefault();
   // Doppelt getippt ist einmal gemeint: sonst öffnet sich dasselbe Fenster zweimal
   const was = JSON.stringify(el.dataset), jetzt = performance.now();
-  if (was === letzte.was && jetzt - letzte.zeit < 450) return;
+  if (was === letzte.was && jetzt - letzte.zeit < 320) return;
   letzte = { was, zeit: jetzt };
   // Klappt ein nachgeladener Teil nicht (offline, neue Version), soll der Knopf nicht einfach stumm bleiben
   new Promise(ok => ok(f(el, e))).catch(x => { console.warn(x); dispatchEvent(new CustomEvent('aktfehler', { detail: x })); });
